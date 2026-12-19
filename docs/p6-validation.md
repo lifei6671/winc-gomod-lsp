@@ -1,6 +1,12 @@
 # P6 社区插件收录准备
 
-2026-12-19，v0.1.0 的本地收录检查通过。未创建 PR，未进入官方审核或上架流程。正式提交前需用最新 Registry 基线复核，并单独确认提交授权。
+2026-12-19，v0.1.0 的本地收录检查通过。[Winc Registry PR #10](https://github.com/DEEIX-AI/winc-registry/pull/10) 已转为正式待审核，尚未合并或上架。
+
+## 提交与官方 CI
+
+- 提交前确认官方 `main` 仍为 `903edcff99fdcd4fa48b86b987f3792c35892f63`。再次运行下文的注册检查、来源审核、增量构建和验证，结果与本地审核报告一致。GitHub 源码归档中的四个文件与 v0.1.0 发行包相符。
+- 从 `lifei6671:dev/register-go-mod-lsp` 向 `DEEIX-AI:main` 提交[注册文件](https://github.com/DEEIX-AI/winc-registry/pull/10/files)。[提交 f270af1](https://github.com/lifei6671/winc-registry/commit/f270af1972a1f6f9d29b461c20685080f3df8fd7)仅新增一个文件、六行。已核对远端文件 Git 对象和 PR 正文，与本项目 `4d18118` 中的材料一致。
+- 2026-12-19 15:56:50（北京时间），GitHub 记录了 `ready_for_review` 事件，PR 状态为 `open`、`draft=false`。转为待审核后再次查询，[Registry checks](https://github.com/DEEIX-AI/winc-registry/actions/runs/50461092188) 仍为 `action_required`，等待官方维护者批准来自 fork 的工作流。任务数为 0，`Registry check` 和 `Registration review` 均未启动。下文结果仅代表本地验证。
 
 ## 待审材料
 

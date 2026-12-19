@@ -164,4 +164,6 @@ Windows amd64 官方与独立修复版实测通过。Windows、WSL2 Linux amd64 
 
 [v0.1.0](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.0) 已发布，标签和发布时的 `master` 指向 `577fa2d`。[标签 CI](https://github.com/lifei6671/winc-gomod-lsp/actions/runs/50442652231) 三平台测试及打包通过，六个服务器 ZIP、独立插件 ZIP 和校验清单均已重新下载并核验。
 
-P6 本地准备通过。已准备[唯一注册文件](registry/plugins/lifei6671.go-mod-lsp.toml)和[审核正文](registry/pr-body.zh-CN.md)。官方工具检查、社区来源审核、增量索引验证、源码归档与发行包比对均通过。详见[测试、审查与验收边界](p6-validation.md)。没有提交 PR，未获维护者审核或上架。后续提交前需要明确授权并复核当时的官方基线。
+P6 本地准备通过。已准备[唯一注册文件](registry/plugins/lifei6671.go-mod-lsp.toml)和[审核正文](registry/pr-body.zh-CN.md)。官方工具检查、社区来源审核、增量索引验证、源码归档与发行包比对均通过。详见[测试、审查与验收边界](p6-validation.md)。
+
+复核最新官方基线后，已提交 [Winc Registry PR #10](https://github.com/DEEIX-AI/winc-registry/pull/10)，并于北京时间 15:56 转为正式待审核。[官方 CI](https://github.com/DEEIX-AI/winc-registry/actions/runs/50461092188) 等待维护者批准运行，尚无官方校验结论，未上架。
