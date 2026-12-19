@@ -39,11 +39,11 @@
 
 ## 安装
 
-当前是 **0.1.0 本地预览**。服务器与 Winc 声明式插件分别安装。构建和测试需要 Go 1.26 或更高版本。运行时需要能处理目标项目的 Go 工具链。
+从 [v0.1.0 发布页](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.0) 下载 `lifei6671.go-mod-lsp-0.1.0.zip`、对应平台的服务器 ZIP 和 `SHA256SUMS`。服务器与 Winc 声明式插件分别安装。构建和测试需要 Go 1.26 或更高版本。运行时需要能处理目标项目的 Go 工具链。
 
 - 从源码安装服务器，在仓库根目录执行 `go install ./cmd/gomod-lsp`，将 `go env GOBIN` 指向的目录加入 Winc 的 PATH。未设置 GOBIN 时使用 GOPATH 首个目录下的 bin。运行 `gomod-lsp --version` 和 `go version` 确认。按下方步骤安装 `plugins/winc`。
 - 从本地 ZIP 安装，按[安装说明](INSTALL.md)校验 SHA-256、解压并配置 PATH。Windows、macOS 和 Linux 都有 amd64、arm64 构建。已实际运行的环境和限制见 [P5 验收报告](docs/p5-validation.md)。
-- 将来正式发布 v0.1.0 后，可使用 `go install github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.0` 或从本仓库 Releases 取同一版本的 ZIP 和校验清单。目前没有发布该版本。
+- 也可用 `go install github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.0` 安装指定版本的服务器，再通过 Winc「设置 → 插件 → 添加插件」选择插件 ZIP。
 
 ## 本地验证与打包
 
