@@ -1,0 +1,21 @@
+PASS initialize {'name': 'gomod-lsp', 'version': '0.1.0-p1'} utf-32
+PASS Windows directory junction outside workspace ignored
+PASS mixed module: no fabricated candidates
+PASS quoted version {"range": {"start": {"line": 1, "character": 27}, "end": {"line": 1, "character": 36}}, "newText": "\"v0.42.0\""}
+PASS incomplete require: no hints or actions
+PASS quoted version {"range": {"start": {"line": 2, "character": 27}, "end": {"line": 2, "character": 36}}, "newText": "\"v0.42.0\""}
+PASS shutdown/exit=0, stdout only LSP
+PASS SHA256 unchanged {'go.mod': '7d9c17a09683bbc29932bb866f5a86caf8a346f21fe9e7ae63ace6da14dd7698', 'go.sum': '2136556c30a61c428a360cbb7ed3558c970d89555b7b285be0e1ff426906b6cc'}
+server stderr:
+2026/12/18 21:55:15 initialize encoding=utf-32 refresh=false apply=true
+2026/12/18 21:55:15 textDocument/didOpen ignored: invalid module file
+2026/12/18 21:55:15 textDocument/inlayHint count=0
+2026/12/18 21:55:15 textDocument/didOpen version=1 requires=7 sample=false
+2026/12/18 21:55:15 textDocument/inlayHint count=0
+2026/12/18 21:55:15 textDocument/didOpen version=1 requires=1 sample=true
+2026/12/18 21:55:15 textDocument/inlayHint count=1
+2026/12/18 21:55:15 textDocument/didChange version=2 MOD_PARSE_ERROR
+2026/12/18 21:55:15 textDocument/inlayHint count=0
+2026/12/18 21:55:15 textDocument/codeAction count=0
+2026/12/18 21:55:15 textDocument/didChange version=3 requires=1 sample=true
+2026/12/18 21:55:15 textDocument/inlayHint count=1

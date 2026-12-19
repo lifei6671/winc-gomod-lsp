@@ -1,0 +1,46 @@
+{
+  "manifestVersion": 1,
+  "type": "declarative",
+  "id": "lifei6671.go-mod-lsp",
+  "name": "Go Module Assistant",
+  "version": "0.1.0",
+  "winc": ">=0.3.601",
+  "license": "MIT",
+  "description": "Check go.mod dependencies with Go, hover for details and double-click an inline update to change its version.",
+  "permissions": [
+    {
+      "kind": "process",
+      "command": "gomod-lsp"
+    }
+  ],
+  "requires": [
+    {
+      "program": "gomod-lsp",
+      "message": "请先安装 gomod-lsp 并将其加入 Winc 的 PATH。",
+      "url": "https://github.com/lifei6671/winc-gomod-lsp"
+    }
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "go-mod-deps",
+        "name": "Go Module",
+        "extends": "go",
+        "extensions": [],
+        "fileNames": [
+          "go.mod",
+          "go.sum"
+        ]
+      }
+    ],
+    "languageServers": [
+      {
+        "language": "go-mod-deps",
+        "command": "gomod-lsp",
+        "args": [
+          "--stdio"
+        ]
+      }
+    ]
+  }
+}

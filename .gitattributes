@@ -1,0 +1,14 @@
+.gitattributes text eol=lf
+.gitignore text eol=lf
+*.go text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+LICENSE text eol=lf
+plugins/winc/plugin.json text eol=lf
+# Unified diffs use a single space for an empty context line.
+docs/evidence/**/*.patch text eol=lf whitespace=-blank-at-eol
+testdata/proxy/** text eol=lf
+*.zip binary !eol
+SHA256SUMS text eol=lf

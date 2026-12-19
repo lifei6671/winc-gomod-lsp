@@ -1,0 +1,4 @@
+example.com/lib v1.0.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=
+example.com/lib v1.2.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=
+example.com/other v0.1.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=
+example.com/other v0.2.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=

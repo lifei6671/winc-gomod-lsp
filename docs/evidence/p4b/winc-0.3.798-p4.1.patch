@@ -1,0 +1,162 @@
+diff --git a/crates/winc-app/src/app/lsp.rs b/crates/winc-app/src/app/lsp.rs
+index f1a2b5c..22d88fe 100644
+--- a/crates/winc-app/src/app/lsp.rs
++++ b/crates/winc-app/src/app/lsp.rs
+@@ -773,14 +773,19 @@ impl App {
+                 if let Some(text) = doc.attach_lsp(wake, caps.encoding, caps.sync.change) {
+                     // 新接入的服务器同样要提供内联提示：作废按此前的服务器记下的请求。
+                     self.lsp.inlays.forget(doc.id);
+-                    hub.open(&key, (owner, doc.id), uri.clone(), language, text);
++                    let Some(version) =
++                        hub.open(&key, (owner, doc.id), uri.clone(), language, text)
++                    else {
++                        doc.detach_lsp(wake);
++                        continue;
++                    };
+                     if caps.interactive.diagnostic.is_some() {
+                         self.lsp.pull.opened(wake, doc.id, doc.revision);
+                     }
+                     let sent = Sent {
+                         uri,
+                         server: wake,
+-                        version: 1,
++                        version,
+                         synced: caps.sync.change != winc_lsp::SyncKind::None,
+                         revision: doc.revision,
+                         diagnostic_version: None,
+@@ -1091,7 +1096,11 @@ fn send_changes(client: &Client, doc: &mut Document, sent: &mut Sent) {
+         {
+             (sent.counts, sent.pulled) = ((0, 0), (0, 0));
+         }
+-        sent.version = sent.version.saturating_add(1);
++        let Some(version) = client.next_document_version() else {
++            doc.detach_lsp(sent.server);
++            return;
++        };
++        sent.version = version;
+         client.did_change(sent.uri.clone(), sent.version, changes);
+     }
+     sent.revision = doc.revision;
+diff --git a/crates/winc-app/src/app/lsp/hub.rs b/crates/winc-app/src/app/lsp/hub.rs
+index b5c6f0b..50327d2 100644
+--- a/crates/winc-app/src/app/lsp/hub.rs
++++ b/crates/winc-app/src/app/lsp/hub.rs
+@@ -639,16 +639,14 @@ impl Hub {
+         uri: String,
+         language: String,
+         text: ropey::Rope,
+-    ) {
+-        let Some(server) = self.servers.get_mut(key) else {
+-            return;
+-        };
+-        let Some(client) = &server.client else {
+-            return;
+-        };
+-        client.did_open(uri.clone(), language, 1, text);
++    ) -> Option<i32> {
++        let server = self.servers.get_mut(key)?;
++        let client = server.client.as_ref()?;
++        let version = client.next_document_version()?;
++        client.did_open(uri.clone(), language, version, text);
+         server.owners.insert(uri, (owner, id));
+         self.join(key, owner);
++        Some(version)
+     }
+ 
+     /// 返回后台缓存诊断的版本号，供文件树惰性缓存判断失效。
+diff --git a/crates/winc-lsp/src/client.rs b/crates/winc-lsp/src/client.rs
+index cb3e335..378ed07 100644
+--- a/crates/winc-lsp/src/client.rs
++++ b/crates/winc-lsp/src/client.rs
+@@ -8,7 +8,7 @@ use std::collections::{HashMap, VecDeque};
+ use std::io;
+ #[cfg(test)]
+ use std::sync::atomic::AtomicUsize;
+-use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+ use std::sync::mpsc::{self, Sender};
+ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+ use std::time::{Duration, Instant};
+@@ -169,6 +169,8 @@ pub struct Client {
+     send: Sender<Input>,
+     /// 下一条普通请求的标识。0 和 1 分别保留给初始化和关闭握手。
+     next_id: RequestId,
++    /// 同一服务器的所有窗口共用，不因关闭文档而重置。
++    document_version: AtomicI32,
+ }
+ 
+ impl Client {
+@@ -232,6 +234,7 @@ impl Client {
+                 shared,
+                 send,
+                 next_id: 2,
++                document_version: AtomicI32::new(0),
+             },
+             recv,
+         )
+@@ -260,6 +263,15 @@ impl Client {
+         lock(&self.shared.state).pid
+     }
+ 
++    /// 打开和修改文档都分配新版本，防止重开后误用旧编辑。耗尽时拒绝复用。
++    #[allow(deprecated)] // 工作区最低 Rust 1.89 尚无 try_update。
++    pub fn next_document_version(&self) -> Option<i32> {
++        self.document_version
++            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_add(1))
++            .ok()
++            .map(|v| v + 1)
++    }
++
+     /// 排入文档打开通知。应在收到就绪事件后调用。
+     pub fn did_open(&self, uri: String, language: String, version: i32, text: Rope) {
+         let _ = self.send.send(Input::Open {
+diff --git a/crates/winc-lsp/src/client/tests.rs b/crates/winc-lsp/src/client/tests.rs
+index 9265fb4..44bbbf8 100644
+--- a/crates/winc-lsp/src/client/tests.rs
++++ b/crates/winc-lsp/src/client/tests.rs
+@@ -374,6 +374,32 @@ fn pipe_rpc_lifecycle_requests_timeout_and_cancel() {
+     ));
+ }
+ 
++/// 关闭文档后延迟到达的旧编辑不能匹配重新打开的缓冲区。
++#[test]
++fn document_versions_survive_close() {
++    let (client, mut server, wakes) = Fake::start();
++    server.initialize(r#"{"textDocumentSync":1}"#);
++    assert!(matches!(&events(&client, &wakes)[..], [Event::Ready(_)]));
++    let version = || client.next_document_version().unwrap();
++    let open = || client.did_open(URI.into(), "go".into(), version(), Rope::new());
++    open();
++    server.receive("textDocument/didOpen");
++    client.did_change(
++        URI.into(),
++        version(),
++        DocumentChanges::Full(Rope::from_str("x")),
++    );
++    server.receive("textDocument/didChange");
++    client.did_close(URI.into());
++    server.receive("textDocument/didClose");
++    open();
++    let msg = server.receive("textDocument/didOpen");
++    let doc = params(&msg).field("textDocument").unwrap();
++    assert_eq!(doc.field("version").unwrap().number(), Some(3));
++    client.document_version.store(i32::MAX, Ordering::Relaxed);
++    assert_eq!(client.next_document_version(), None);
++}
++
+ /// 验证文档通知的内容，以及全文同步合并同一文档的连续变更。
+ #[test]
+ fn document_notifications_and_debounced_full_sync() {
+diff --git a/crates/winc-lsp/src/client/writer.rs b/crates/winc-lsp/src/client/writer.rs
+index 6322d60..99ec09e 100644
+--- a/crates/winc-lsp/src/client/writer.rs
++++ b/crates/winc-lsp/src/client/writer.rs
+@@ -763,7 +763,7 @@ pub(super) fn initialize(
+         }
+         None => out.push_str("null"),
+     }
+-    out.push_str(r#","rootUri":"#);
++    out.push_str(r#","clientInfo":{"name":"Winc","version":"0.3.798-p4.1"},"rootUri":"#);
+     json::string(&mut out, uri);
+     let _ = write!(out, r#","workspaceFolders":[{folder}]"#);
+     if let Some(options) = options {

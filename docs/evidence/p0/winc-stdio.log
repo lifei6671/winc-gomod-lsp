@@ -1,0 +1,38 @@
+2026/12/18 21:26:57 initialize encoding=utf-32 refresh=true apply=true
+2026/12/18 21:26:57 textDocument/didOpen version=1 sample=true
+2026/12/18 21:26:57 textDocument/inlayHint count=0
+2026/12/18 21:26:57 textDocument/codeAction count=0
+2026/12/18 21:26:58 workspace/inlayHint/refresh acknowledged=true
+2026/12/18 21:26:58 textDocument/inlayHint count=1
+2026/12/18 21:27:14 textDocument/didChange version=2 sample=false
+2026/12/18 21:27:15 textDocument/codeAction count=0
+2026/12/18 21:27:15 textDocument/inlayHint count=0
+2026/12/18 21:27:15 textDocument/hover matched=false
+2026/12/18 21:27:18 textDocument/didChange version=3 sample=true
+2026/12/18 21:27:18 textDocument/codeAction count=0
+2026/12/18 21:27:18 textDocument/inlayHint count=0
+2026/12/18 21:27:19 workspace/inlayHint/refresh acknowledged=true
+2026/12/18 21:27:19 textDocument/inlayHint count=1
+2026/12/18 21:27:22 textDocument/codeAction count=2
+2026/12/18 21:27:22 textDocument/hover matched=false
+2026/12/18 21:27:38 workspace/executeCommand files=2
+2026/12/18 21:27:38 textDocument/didChange version=4 sample=false
+2026/12/18 21:27:38 workspace/applyEdit acknowledged=true
+2026/12/18 21:27:38 textDocument/codeAction count=0
+2026/12/18 21:27:38 textDocument/inlayHint count=0
+2026/12/18 21:27:42 textDocument/didChange version=5 sample=true
+2026/12/18 21:27:43 textDocument/codeAction count=0
+2026/12/18 21:27:43 textDocument/inlayHint count=0
+2026/12/18 21:27:43 workspace/inlayHint/refresh acknowledged=true
+2026/12/18 21:27:43 textDocument/inlayHint count=1
+2026/12/18 21:27:51 textDocument/codeAction count=2
+2026/12/18 21:28:01 workspace/executeCommand files=2
+2026/12/18 21:28:01 textDocument/didChange version=6 sample=false
+2026/12/18 21:28:01 workspace/applyEdit acknowledged=true
+2026/12/18 21:28:01 textDocument/codeAction count=0
+2026/12/18 21:28:01 textDocument/inlayHint count=0
+2026/12/18 21:28:38 textDocument/didChange version=7 sample=true
+2026/12/18 21:28:38 textDocument/codeAction count=0
+2026/12/18 21:28:38 textDocument/inlayHint count=0
+2026/12/18 21:28:39 workspace/inlayHint/refresh acknowledged=true
+2026/12/18 21:28:39 textDocument/inlayHint count=1

@@ -1,0 +1,101 @@
+package lsp
+
+import (
+	"context"
+	"os"
+	"time"
+
+	"github.com/sourcegraph/jsonrpc2"
+)
+
+type displayMode string
+
+const (
+	wave           displayMode = "wave"
+	inline         displayMode = "inline"
+	both           displayMode = "both"
+	displayCommand             = "gomod.setDisplayMode"
+)
+
+func configuredMode() displayMode {
+	switch mode := displayMode(os.Getenv("GOMOD_LSP_DISPLAY_MODE")); mode {
+	case inline, both:
+		return mode
+	default:
+		return wave
+	}
+}
+
+// Winc caches code actions at the same cursor position, so offer all three
+// choices even when one is already active.
+func (d *openDocument) displayActions() []object {
+	var actions []object
+	for _, choice := range []struct {
+		mode  displayMode
+		title string
+	}{{wave, "仅显示波浪线"}, {inline, "仅显示内联提示"}, {both, "波浪线和内联提示"}} {
+		arg := target{URI: d.snapshot.URI, Version: d.snapshot.Version, Generation: d.snapshot.Generation, Mode: choice.mode}
+		actions = append(actions, object{"title": choice.title, "kind": "quickfix", "command": object{
+			"title": choice.title, "command": displayCommand, "arguments": []target{arg},
+		}})
+	}
+	return actions
+}
+
+func (s *server) setDisplay(ctx context.Context, c *jsonrpc2.Conn, t target) bool {
+	d := s.docs[t.URI]
+	if d == nil || d.parsed == nil || d.parsed.Module == sampleModule || d.snapshot.Generation != t.Generation ||
+		d.snapshot.Version != t.Version || (t.Mode != wave && t.Mode != inline && t.Mode != both) {
+		return false
+	}
+	if s.mode == t.Mode {
+		return true
+	}
+	s.mode = t.Mode
+	for _, doc := range s.docs {
+		doc.mode = s.mode
+		doc.publish(ctx, c)
+	}
+	s.queueRefresh(ctx, c)
+	return true
+}
+
+func (d *openDocument) publish(ctx context.Context, c *jsonrpc2.Conn) {
+	if d.mode == inline || !d.fresh(time.Now()) {
+		d.clearDiagnostics(ctx, c)
+		return
+	}
+	items := []object{}
+	for i, dep := range d.parsed.Require {
+		if !d.matches(i) {
+			continue
+		}
+		start, end := dep.VersionStart, dep.VersionEnd
+		if d.snapshot.Text()[start] == '"' {
+			start++
+			end--
+		}
+		r, err := d.snapshot.Range(start, end)
+		if err != nil {
+			continue
+		}
+		items = append(items, object{"range": r, "severity": 3, "source": "gomod-lsp",
+			"message": "可更新至 " + d.report.Results[i].Candidate})
+	}
+	if len(items) == 0 {
+		d.clearDiagnostics(ctx, c)
+		return
+	}
+	d.published = true
+	_ = c.Notify(ctx, "textDocument/publishDiagnostics", object{
+		"uri": d.snapshot.URI, "version": d.snapshot.Version, "diagnostics": items,
+	})
+}
+
+func (d *openDocument) clearDiagnostics(ctx context.Context, c *jsonrpc2.Conn) {
+	if d.published {
+		d.published = false
+		// A change may already have advanced the editor's document version.
+		_ = c.Notify(ctx, "textDocument/publishDiagnostics", object{"uri": d.snapshot.URI, "diagnostics": []object{}})
+	}
+}

@@ -1,0 +1,11 @@
+gomod-lsp 0.1.0-p3 go1.27.5 windows/amd64
+PASS {'name': 'gomod-lsp', 'version': '0.1.0-p3'} utf-32
+PASS 100 requests with real candidate, UTF-32 [5:19,5:27), P95 0.085 ms
+PASS syntax error, zero hints
+PASS exit 0 and unchanged file hashes
+alpha\go.mod 5187c7b76c2b3e73a85c1191776f342ee32b91a76ed67c76f27e0e780d531c8f
+alpha\go.sum 39dd3ef51da1ff97677ce22456e9466fea5ade1add82a4d6e19a0a963e771299
+beta\go.mod 58d2c9cd1cf8d4a1cd651257a20d06d943169ba29feec161f7d0795522d7c88c
+beta\go.sum 39dd3ef51da1ff97677ce22456e9466fea5ade1add82a4d6e19a0a963e771299
+crlf\go.mod f579ba420456a7a330af3e1b858c238b15eac0c3de38a020b0ffb370cd3b8860
+crlf\go.sum 39dd3ef51da1ff97677ce22456e9466fea5ade1add82a4d6e19a0a963e771299

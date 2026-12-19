@@ -1,0 +1,10 @@
+PASS {'name': 'gomod-lsp', 'version': '0.1.0-p2'}
+PASS HTTP 503 => PROXY_ERROR, no edits
+PASS automatic retry after 30.070s => v1.2.0; current retraction displayed
+PASS save cache hit, no extra proxy requests; 100 empty P2 inlay replies P95=0.944ms
+PASS manual refresh bypassed success TTL, only fixture dependency queried
+PASS exit=0, no leftover files, SHA256 unchanged {'go.mod': '55a20ce030372324a01c86a7819039aad3d54c6898d4d636aaa88edeee0bbfd5', 'go.sum': '7feacba629bdc3a07faf80595db05db63657ef6a741339976d5901e82d0222a3'}
+2026/12/18 22:08:44 check generation=1 hit=false count=0 error=PROXY_ERROR elapsed=49.4351ms
+2026/12/18 22:09:15 check generation=1 hit=false count=1 error=<nil> elapsed=110.4267ms
+2026/12/18 22:09:15 check generation=2 hit=true count=1 error=<nil> elapsed=41.3007ms
+2026/12/18 22:09:16 check generation=2 hit=false count=1 error=<nil> elapsed=98.4193ms

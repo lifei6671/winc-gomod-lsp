@@ -1,0 +1,160 @@
+{
+  "workspace": {
+    "workspaceFolders": true,
+    "configuration": true,
+    "applyEdit": true,
+    "workspaceEdit": {
+      "documentChanges": true
+    },
+    "didChangeWatchedFiles": {
+      "dynamicRegistration": true,
+      "relativePatternSupport": true
+    },
+    "semanticTokens": {
+      "refreshSupport": true
+    },
+    "inlayHint": {
+      "refreshSupport": true
+    },
+    "diagnostics": {
+      "refreshSupport": true
+    }
+  },
+  "client": [
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/dirty/go.mod",
+          "languageId": "go-mod-deps",
+          "version": 1,
+          "text": "module example.com/winc-p0\n\ngo 1.26.0\n\nrequire (\n\tgolang.org/x/mod v0.41.0 // 保留注释 🧪 v0.41.0\n)\n"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "method": "workspace/executeCommand",
+      "params": {
+        "command": "gomod.p0.apply",
+        "arguments": [
+          {
+            "uri": "file:///V05/dirty/go.mod",
+            "version": 1,
+            "generation": 1,
+            "pair": true
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didChange",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/dirty/go.mod",
+          "version": 2
+        },
+        "contentChanges": [
+          {
+            "text": "module example.com/winc-p0\n\ngo 1.26.0\n\nrequire (\n\tgolang.org/x/mod v0.42.0 // 保留注释 🧪 v0.41.0\n)\n"
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "applied": true
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didChange",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/dirty/go.mod",
+          "version": 3
+        },
+        "contentChanges": [
+          {
+            "text": "module example.com/winc-p0\n\ngo 1.26.0\n\nrequire (\n\tgolang.org/x/mod v0.41.0 // 保留注释 🧪 v0.41.0\n)\n"
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didClose",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/dirty/go.mod"
+        }
+      }
+    }
+  ],
+  "server": [
+    {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "workspace/applyEdit",
+      "params": {
+        "edit": {
+          "documentChanges": [
+            {
+              "edits": [
+                {
+                  "range": {
+                    "start": {
+                      "line": 5,
+                      "character": 18
+                    },
+                    "end": {
+                      "line": 5,
+                      "character": 25
+                    }
+                  },
+                  "newText": "v0.42.0"
+                }
+              ],
+              "textDocument": {
+                "uri": "file:///V05/dirty/go.mod",
+                "version": 1
+              }
+            },
+            {
+              "edits": [
+                {
+                  "range": {
+                    "start": {
+                      "line": 2,
+                      "character": 0
+                    },
+                    "end": {
+                      "line": 2,
+                      "character": 0
+                    }
+                  },
+                  "newText": "golang.org/x/mod v0.42.0 h1:ICeL3t2L30ljSPHHxDnR4fqVcBt/zR2zJAb9juavmQg=\ngolang.org/x/mod v0.42.0/go.mod h1:u5fzIrRInkL8MaO1cbRkUHT64v303YIT5KEqpNr7jRs=\n"
+                }
+              ],
+              "textDocument": {
+                "uri": "file:///V05/dirty/go.sum",
+                "version": null
+              }
+            }
+          ]
+        },
+        "label": "P0 样例编辑"
+      }
+    },
+    {
+      "id": 7,
+      "result": null,
+      "jsonrpc": "2.0"
+    }
+  ]
+}

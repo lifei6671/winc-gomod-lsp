@@ -1,0 +1,197 @@
+{
+  "clientInfo": {
+    "name": "Winc",
+    "version": "0.3.798-p4.1"
+  },
+  "workspace": {
+    "workspaceFolders": true,
+    "configuration": true,
+    "applyEdit": true,
+    "workspaceEdit": {
+      "documentChanges": true
+    },
+    "didChangeWatchedFiles": {
+      "dynamicRegistration": true,
+      "relativePatternSupport": true
+    },
+    "semanticTokens": {
+      "refreshSupport": true
+    },
+    "inlayHint": {
+      "refreshSupport": true
+    },
+    "diagnostics": {
+      "refreshSupport": true
+    }
+  },
+  "client": [
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/liveUpgrade/go.sum",
+          "languageId": "go-mod-deps",
+          "version": 1,
+          "text": "example.com/lib v1.0.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=\nexample.com/lib v1.2.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=\nexample.com/other v0.1.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=\nexample.com/other v0.2.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=\n"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/liveUpgrade/go.mod",
+          "languageId": "go-mod-deps",
+          "version": 2,
+          "text": "module example.com/alpha\n\ngo 1.23\n\nrequire (\n\t\"example.com/lib\" \"v1.0.0\" // 保留 🧪 v1.0.0\n\texample.com/other v0.1.0 // indirect\n)\n"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "method": "workspace/executeCommand",
+      "params": {
+        "command": "gomod.upgradeDependency",
+        "arguments": [
+          {
+            "uri": "file:///V05/liveUpgrade/go.mod",
+            "version": 2,
+            "generation": 2,
+            "sumGeneration": 1,
+            "path": "example.com/lib",
+            "declared": "v1.0.0",
+            "candidate": "v1.2.0",
+            "pair": false
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didChange",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/liveUpgrade/go.sum",
+          "version": 3
+        },
+        "contentChanges": [
+          {
+            "text": "example.com/lib v1.0.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=\nexample.com/lib v1.2.0 h1:O3tM140cf65ALVY0jgfKnN/BgiVo7+g4yzrCvt5cWCA=\nexample.com/lib v1.2.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=\nexample.com/other v0.1.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=\nexample.com/other v0.2.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=\n"
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didChange",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/liveUpgrade/go.mod",
+          "version": 4
+        },
+        "contentChanges": [
+          {
+            "text": "module example.com/alpha\n\ngo 1.23\n\nrequire example.com/lib v1.2.0 // 保留 🧪 v1.0.0\n\nrequire example.com/other v0.1.0 // indirect\n"
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "applied": true
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didSave",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/liveUpgrade/go.sum"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "textDocument/didSave",
+      "params": {
+        "textDocument": {
+          "uri": "file:///V05/liveUpgrade/go.mod"
+        }
+      }
+    }
+  ],
+  "server": [
+    {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "method": "workspace/applyEdit",
+      "params": {
+        "edit": {
+          "documentChanges": [
+            {
+              "edits": [
+                {
+                  "range": {
+                    "start": {
+                      "line": 0,
+                      "character": 0
+                    },
+                    "end": {
+                      "line": 8,
+                      "character": 0
+                    }
+                  },
+                  "newText": "module example.com/alpha\n\ngo 1.23\n\nrequire example.com/lib v1.2.0 // 保留 🧪 v1.0.0\n\nrequire example.com/other v0.1.0 // indirect\n"
+                }
+              ],
+              "textDocument": {
+                "uri": "file:///V05/liveUpgrade/go.mod",
+                "version": 2
+              }
+            },
+            {
+              "edits": [
+                {
+                  "range": {
+                    "start": {
+                      "line": 0,
+                      "character": 0
+                    },
+                    "end": {
+                      "line": 4,
+                      "character": 0
+                    }
+                  },
+                  "newText": "example.com/lib v1.0.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=\nexample.com/lib v1.2.0 h1:O3tM140cf65ALVY0jgfKnN/BgiVo7+g4yzrCvt5cWCA=\nexample.com/lib v1.2.0/go.mod h1:AhEHES9DrCB9xHcHc7+OtNtUEuN0z4wvrrUCNMTrrdo=\nexample.com/other v0.1.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=\nexample.com/other v0.2.0/go.mod h1:/1BhzvtIsY0ng1T3aEDw//TTKQe/yttY8rbkVlfR0xA=\n"
+                }
+              ],
+              "textDocument": {
+                "uri": "file:///V05/liveUpgrade/go.sum",
+                "version": 1
+              }
+            }
+          ]
+        },
+        "label": "升级 example.com/lib 至 v1.2.0"
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "window/showMessage",
+      "params": {
+        "message": "依赖已在编辑器中升级。请核对并保存 go.mod 和 go.sum，然后运行测试。",
+        "type": 3
+      }
+    },
+    {
+      "id": 7,
+      "result": null,
+      "jsonrpc": "2.0"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# Go Module Assistant
+
+In go.mod, directives, module paths, complete versions and comments use the active Winc theme. Semantic highlighting works offline and independently of update hints. Go source files and go.sum keep their existing highlighting.
+
+Install gomod-lsp separately from a verified server ZIP or build it from source, add it and Go to Winc's PATH, install this local plugin and review the permission to launch gomod-lsp. This plugin matches the exact filenames go.mod and go.sum. Winc syncs open go.sum text and document versions to the local server only for conflict detection. Opening go.sum does not trigger dependency checks.
+
+Open or save go.mod and hover over an underlined version for the current and target versions, update type, Go version timestamp and release notes. On first hover the server may run go mod download on temporary copies to read up to three lines from the candidate module's changelog. Set GOMOD_LSP_CHANGELOG=false to disable this download. Set GOMOD_LSP_CHECK_INDIRECT=true to include indirect requirements. Full upgrades remain limited to direct dependencies. Use the refresh code action to check again. Checks, release notes and upgrade plans use private copies under the system temp directory. Go runs from the original module directory to preserve relative replacements, with workspace mode disabled. It leaves the original go.mod and go.sum untouched. Go may access the network and populate its cache. Configure private module rules first. Set GOMOD_LSP_AUTO_CHECK=false before starting Winc to disable automatic checks.
+
+Use Alt+Enter on line one of go.mod to switch between wavy underlines, inline hints and both for this session. Set GOMOD_LSP_DISPLAY_MODE to wave (default), inline or both before launching Winc. For inline hints, enable them in Winc and double-click an update next to the version to change that declaration. Undo in the editor or save to check again. Wait for hints to refresh after typing. This edit leaves go.sum untouched.
+
+Only the locally patched Windows amd64 client identified as Winc 0.3.798-p4.1 enables full upgrades. Open and save both files, then use Alt+Enter on a direct dependency. The upgrade action runs go get on temporary copies and proposes versioned editor changes. Review both buffers, save and test. Undo each file separately. On stock Winc, run go get manually after saving.

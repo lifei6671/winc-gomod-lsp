@@ -1,0 +1,7 @@
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/document	0.085s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/gocli	2.224s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/lsp	4.332s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/modfile	0.085s
+?   	github.com/lifei6671/winc-gomod-lsp/internal/testproxy	[no test files]
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/update	0.267s
+ok  	github.com/lifei6671/winc-gomod-lsp/scripts/dist	4.720s

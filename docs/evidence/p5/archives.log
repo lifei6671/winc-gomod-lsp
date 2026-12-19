@@ -1,0 +1,9 @@
+gomod-lsp-v0.1.0-darwin-amd64.zip Mach-O 64-bit x86_64 executable  flags:<|DYLDLINK|PIE>
+gomod-lsp-v0.1.0-darwin-arm64.zip Mach-O 64-bit arm64 executable  flags:<|DYLDLINK|PIE>
+gomod-lsp-v0.1.0-linux-amd64.zip ELF 64-bit LSB executable  x86-64
+gomod-lsp-v0.1.0-linux-arm64.zip ELF 64-bit LSB executable  ARM aarch64
+gomod-lsp-v0.1.0-windows-amd64.zip PE32+ executable (console) x86-64  for MS Windows
+gomod-lsp-v0.1.0-windows-arm64.zip PE32+ executable (console) Aarch64  for MS Windows
+lifei6671.go-mod-lsp-0.1.0.zip plugin 4 files OK
+amd64 {'name': 'gomod-lsp', 'version': '0.1.0'} candidate=v1.2.0 refresh-only files unchanged exit=0
+arm64 {'name': 'gomod-lsp', 'version': '0.1.0'} candidate=v1.2.0 refresh-only files unchanged exit=0

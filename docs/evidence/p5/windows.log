@@ -1,0 +1,20 @@
+go version go1.27.5 windows/amd64
+all modules verified
+actionlint-ok
+?   	github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp	[no test files]
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/document	0.064s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/gocli	6.865s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/lsp	15.907s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/modfile	0.020s
+?   	github.com/lifei6671/winc-gomod-lsp/internal/testproxy	[no test files]
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/update	3.506s
+ok  	github.com/lifei6671/winc-gomod-lsp/scripts/dist	4.731s
+vet-ok
+?   	github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp	[no test files]
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/document	1.082s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/gocli	5.042s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/lsp	19.898s
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/modfile	1.033s
+?   	github.com/lifei6671/winc-gomod-lsp/internal/testproxy	[no test files]
+ok  	github.com/lifei6671/winc-gomod-lsp/internal/update	6.747s
+ok  	github.com/lifei6671/winc-gomod-lsp/scripts/dist	9.084s
