@@ -159,3 +159,9 @@ Windows amd64 官方与独立修复版实测通过。Windows、WSL2 Linux amd64 
 - 独立和全量打包生成的插件 ZIP 的 SHA-256 均为 `61680dfed20cf84c690e832a6b2350e064397e619fdbd677cec53516ae57e54c`。全量预览的七个 ZIP 均通过校验。Windows amd64 解压后执行 `gomod-lsp --version` 返回 `gomod-lsp 0.1.0 go1.27.5 windows/amd64`。其余五个目标本次仅做交叉构建和包校验。
 
 本地预览保存在 `dist/preview-0.1.0`。未发布、未提交社区收录申请，完整升级仍使用原有客户端限制。
+
+## v0.1.0 发布与 P6 社区收录准备（2026-12-19）
+
+[v0.1.0](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.0) 已发布，标签和发布时的 `master` 指向 `577fa2d`。[标签 CI](https://github.com/lifei6671/winc-gomod-lsp/actions/runs/50442652231) 三平台测试及打包通过，六个服务器 ZIP、独立插件 ZIP 和校验清单均已重新下载并核验。
+
+P6 本地准备通过。已准备[唯一注册文件](registry/plugins/lifei6671.go-mod-lsp.toml)和[审核正文](registry/pr-body.zh-CN.md)。官方工具检查、社区来源审核、增量索引验证、源码归档与发行包比对均通过。详见[测试、审查与验收边界](p6-validation.md)。没有提交 PR，未获维护者审核或上架。后续提交前需要明确授权并复核当时的官方基线。

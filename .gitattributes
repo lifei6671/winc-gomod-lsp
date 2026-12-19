@@ -7,6 +7,7 @@ go.mod text eol=lf
 go.sum text eol=lf
 LICENSE text eol=lf
 plugins/winc/plugin.json text eol=lf
+docs/registry/plugins/*.toml text eol=lf
 # Unified diffs use a single space for an empty context line.
 docs/evidence/**/*.patch text eol=lf whitespace=-blank-at-eol
 testdata/proxy/** text eol=lf

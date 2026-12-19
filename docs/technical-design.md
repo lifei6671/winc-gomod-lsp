@@ -426,7 +426,7 @@ sequenceDiagram
 
 ### 8.1 插件清单基线
 
-位于 `plugins/winc/plugin.json`。以下为目标清单草案。P0 使用实测的 0.3.601 作为暂定下限，未测试更早版本。该客户端会警告并忽略 Registry 必填的 manifestVersion、type、license，保留三项供收录校验。P3 清单已说明版本查询和内联编辑。
+以下为 [v0.1.0 发布清单](../plugins/winc/plugin.json)。P0 使用实测的 0.3.601 作为暂定下限，未测试更早版本。该客户端会警告并忽略 Registry 必填的 manifestVersion、type、license，保留三项供收录校验。
 
 ```json
 {
@@ -437,14 +437,14 @@ sequenceDiagram
   "version": "0.1.0",
   "winc": ">=0.3.601",
   "license": "MIT",
-  "description": "Inline Go module update hints and explicit dependency upgrades.",
+  "description": "Check go.mod dependencies with Go, hover for details and double-click an inline update to change its version.",
   "permissions": [
     { "kind": "process", "command": "gomod-lsp" }
   ],
   "requires": [
     {
       "program": "gomod-lsp",
-      "message": "请先安装 gomod-lsp 语言服务器并将其加入 PATH。",
+      "message": "请先安装 gomod-lsp 并将其加入 Winc 的 PATH。",
       "url": "https://github.com/lifei6671/winc-gomod-lsp"
     }
   ],
@@ -495,16 +495,7 @@ Winc Registry 安装声明式插件目录，不代表已安装语言服务器可
 3. 向 DEEIX-AI/winc-registry 提交 `plugins/lifei6671.go-mod-lsp.toml`（首次只提交注册文件，不手动编辑 index.json）。
 4. PR 说明仓库链接、固定提交、权限清单、外部 Go CLI/服务器依赖、安装指引和兼容性证据；等待维护者审核收录。
 
-注册文件示意（占位值须从 GitHub 实际响应填写后才可提交）：
-
-```toml
-repository = "lifei6671/winc-gomod-lsp"
-owner_id = <实际 GitHub 所有者数字 ID>
-repository_id = <实际仓库数字 ID>
-path = "plugins/winc"
-version = "0.1.0"
-commit = "<默认分支中的完整提交 SHA>"
-```
+v0.1.0 的[注册文件](registry/plugins/lifei6671.go-mod-lsp.toml)固定到标签对应的提交，使用 GitHub 返回的两个数字 ID。注册文件和[审核说明](registry/pr-body.zh-CN.md)保存在插件目录之外。Registry 从固定提交的 GitHub 源码归档中提取 `plugins/winc`，由工具计算目录摘要。Release 的插件 ZIP 用于手动安装，有独立的文件校验和。详见 [P6 验证记录](p6-validation.md)。
 
 社区插件的更新需要更新 version、commit 后重新提交 PR。插件自身版本与服务器版本首版保持同步，README 记载兼容矩阵；后续如需独立版本，必须明确定义兼容范围。Registry 不会替代二进制更新机制；插件不能静默升级服务器或启动未获信任的其他程序。
 

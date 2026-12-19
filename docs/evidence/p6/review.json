@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "after": "0.1.0",
+      "before": null,
+      "id": "lifei6671.go-mod-lsp",
+      "manual": true,
+      "process": true
+    }
+  ],
+  "verified": 1
+}
