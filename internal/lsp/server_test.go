@@ -22,6 +22,11 @@ type message struct {
 	Result json.RawMessage
 	Error  *jsonrpc2.Error
 	Params struct {
+		Token string
+		Value struct {
+			Kind, Title string
+			Percentage  *int
+		}
 		URI         string
 		Version     int32
 		Diagnostics []struct {
@@ -106,6 +111,11 @@ func startWithRoots(t *testing.T, refresh bool, init object) *peer {
 
 func startConfigured(t *testing.T, refresh bool, init object) *peer {
 	t.Helper()
+	return startClient(t, refresh, init, nil)
+}
+
+func startClient(t *testing.T, refresh bool, init, window object) *peer {
+	t.Helper()
 	a, b := net.Pipe()
 	t.Cleanup(func() { a.Close(); b.Close() })
 	if err := a.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
@@ -114,6 +124,13 @@ func startConfigured(t *testing.T, refresh bool, init object) *peer {
 	p := &peer{t, a, bufio.NewReader(a), make(chan int, 1)}
 	go func() { p.exit <- Serve(b, b, os.Getenv("GOMOD_LSP_CHECK_INDIRECT") == "true") }()
 	caps := object{"workspace": object{"applyEdit": true, "workspaceEdit": object{"documentChanges": true}, "inlayHint": object{"refreshSupport": refresh}}}
+	if text, ok := init["textDocument"]; ok {
+		caps["textDocument"] = text
+		delete(init, "textDocument")
+	}
+	if window != nil {
+		caps["window"] = window
+	}
 	want := "utf-16"
 	if refresh {
 		caps["general"] = object{"positionEncodings": []string{"utf-32", "utf-16"}}
@@ -143,6 +160,11 @@ func startConfigured(t *testing.T, refresh bool, init object) *peer {
 
 func (p *peer) stop() {
 	p.call("shutdown", nil, nil)
+	p.sendExit()
+}
+
+func (p *peer) sendExit() {
+	p.testing.Helper()
 	p.send(object{"method": "exit"})
 	select {
 	case code := <-p.exit:

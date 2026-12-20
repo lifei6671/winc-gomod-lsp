@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lifei6671/winc-gomod-lsp/internal/document"
@@ -17,7 +18,7 @@ import (
 	"github.com/sourcegraph/jsonrpc2"
 )
 
-const Version = "0.1.0"
+const Version = "0.1.1"
 
 type object = map[string]any
 
@@ -35,6 +36,7 @@ type openDocument struct {
 	cancel     context.CancelFunc
 	checking   bool
 	standalone bool
+	markdown   bool
 	report     update.Report
 	upgraded   string // dependency to mark until the next save or edit
 }
@@ -46,6 +48,11 @@ type server struct {
 	roots               []string
 	encoding            string
 	refresh, apply      bool
+	workDone            bool
+	goMissingNotified   bool
+	markdown            bool
+	progressID          atomic.Uint64
+	progressTasks       sync.WaitGroup
 	shutdown, exited    bool
 	trace               bool
 	dir                 string
@@ -79,6 +86,7 @@ func Serve(in io.ReadCloser, out io.Writer, indirect bool) int {
 	s.stop()
 	s.mu.Unlock()
 	s.workers.Wait()
+	s.progressTasks.Wait()
 	s.checker.Wait()
 	return code
 }
@@ -110,7 +118,11 @@ type initializeParams struct {
 	RootURI          string
 	WorkspaceFolders []struct{ URI string }
 	Capabilities     struct {
+		TextDocument struct {
+			Hover struct{ ContentFormat []string }
+		}
 		General   struct{ PositionEncodings []string }
+		Window    struct{ WorkDoneProgress bool }
 		Workspace struct {
 			InlayHint     struct{ RefreshSupport bool }
 			ApplyEdit     bool
@@ -141,6 +153,13 @@ func (s *server) initialize(p initializeParams) object {
 		}
 	}
 	s.refresh = caps.Workspace.InlayHint.RefreshSupport
+	s.workDone = caps.Window.WorkDoneProgress
+	for _, kind := range caps.TextDocument.Hover.ContentFormat {
+		if kind == "markdown" || kind == "plaintext" {
+			s.markdown = kind == "markdown"
+			break
+		}
+	}
 	s.apply = caps.Workspace.ApplyEdit && caps.Workspace.WorkspaceEdit.DocumentChanges
 	s.debug("initialize encoding=%s refresh=%t apply=%t", s.encoding, s.refresh, s.apply)
 	result := object{
@@ -269,7 +288,7 @@ func (s *server) sync(ctx context.Context, c *jsonrpc2.Conn, method string, p pa
 	if err != nil {
 		return
 	}
-	d := &openDocument{snapshot: snapshot, standalone: file.WorkFile != "" || file.WorkErr != nil, mode: s.mode, indirect: s.indirect}
+	d := &openDocument{snapshot: snapshot, markdown: s.markdown, standalone: file.WorkFile != "" || file.WorkErr != nil, mode: s.mode, indirect: s.indirect}
 	// go.sum participates only in conflict detection. Never parse or query it.
 	if file.IsSum {
 		if method != "textDocument/didSave" || p.Text == nil || *p.Text == td.Text {
@@ -350,7 +369,17 @@ func (s *server) Handle(ctx context.Context, c *jsonrpc2.Conn, r *jsonrpc2.Reque
 	}
 	if r.Method == "shutdown" && !r.Notif {
 		s.stop()
-		_ = c.Reply(ctx, r.ID, nil)
+		if !s.workDone {
+			_ = c.Reply(ctx, r.ID, nil)
+			return
+		}
+		// Keep the RPC reader free for pending progress/create replies.
+		s.workers.Add(1)
+		go func() {
+			defer s.workers.Done()
+			s.progressTasks.Wait()
+			_ = c.Reply(ctx, r.ID, nil)
+		}()
 		return
 	}
 	var p params

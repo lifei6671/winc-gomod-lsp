@@ -44,8 +44,8 @@ func pluginFiles(dir string) (map[string][]byte, error) {
 	return files, nil
 }
 
-// The current plugin has no local resource references. Require an explicit
-// review before adding any, widening file associations or starting new tools.
+// Winc requires process permission for a user-selected executable. Keep the
+// installer, executable sources, arguments and environment under review.
 func checkManifest(data []byte) error {
 	type object = map[string]any
 	var m object
@@ -61,28 +61,90 @@ func checkManifest(data []byte) error {
 		}
 		delete(m, field)
 	}
+	const server = "${setting:server}"
+	const pkg = "github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@" + version
+	preference := func(key, title, fallback string) object {
+		return object{"key": key, "title": title, "type": "choice", "default": "inherit",
+			"options":      []any{"inherit", "true", "false"},
+			"optionLabels": []any{"沿用环境（默认" + fallback + "）", "开启", "关闭"}}
+	}
 	want := object{
 		"manifestVersion": 1.0, "type": "declarative", "id": pluginID,
-		"version": lsp.Version, "winc": ">=0.3.601", "license": "MIT",
-		"permissions": []any{object{"kind": "process", "command": "gomod-lsp"}},
+		"version": lsp.Version, "winc": ">=0.3.798", "license": "MIT",
+		"permissions": []any{"process"},
 		"requires": []any{object{
-			"program": "gomod-lsp", "message": "请先安装 gomod-lsp 并将其加入 Winc 的 PATH。",
-			"url": "https://github.com/lifei6671/winc-gomod-lsp",
+			"program": server, "install": "install-server",
+			"message": "旧路径失效时请改选 Go 安装的程序，或恢复「自动」后安装。完成后重开 go.mod。",
+			"url":     "https://github.com/lifei6671/winc-gomod-lsp/blob/master/INSTALL.md",
 		}},
 		"contributes": object{
 			"languages": []any{object{
 				"id": "go-mod-deps", "name": "Go Module", "extends": "go",
-				"extensions": []any{}, "fileNames": []any{"go.mod", "go.sum"},
+				"nameChars": []any{".", "-", "+"}, "extensions": []any{}, "fileNames": []any{"go.mod", "go.sum"},
 			}},
-			"languageServers": []any{object{
-				"language": "go-mod-deps", "command": "gomod-lsp", "args": []any{"--stdio"},
+			"commands": []any{object{
+				"id": "install-server", "title": "安装或升级 gomod-lsp 到 Go 目录",
+				"command": "go", "args": []any{"install", pkg}, "shell": false, "in": "background",
+				"requires": []any{object{
+					"program": "go", "message": "请先安装 Go 1.26 或更高版本，重新启动 Winc 后再安装 gomod-lsp。",
+					"url": "https://go.dev/dl/",
+				}},
+			}, object{
+				"id": "server-version", "title": "查看插件选用的 gomod-lsp 版本",
+				"command": server, "args": []any{"--version"}, "shell": false, "in": "background",
 			}},
+			"settings": []any{
+				object{"key": "server", "title": "语言服务器路径", "type": "choice", "discover": object{
+					"auto": "gomod-lsp", "browse": "file",
+					"path":  object{"windows": []any{"gomod-lsp.exe"}, "default": []any{"gomod-lsp"}},
+					"files": object{"windows": []any{"~/go/bin/gomod-lsp.exe"}, "default": []any{"~/go/bin/gomod-lsp"}},
+				}},
+				preference("autoCheck", "打开或保存时检查更新", "开启"),
+				preference("indirect", "检查间接依赖", "关闭"),
+				object{"key": "display", "title": "更新提示方式", "type": "choice", "default": "inherit",
+					"options": []any{"inherit", "wave", "inline", "both"}, "optionLabels": []any{"沿用环境（默认波浪线）", "波浪线", "内联提示", "波浪线和内联提示"}},
+				preference("changelog", "悬停时下载模块查看更新日志", "开启"),
+			},
+			"languageServers": serverCommands(),
 		},
 	}
 	if !reflect.DeepEqual(m, want) {
 		return fmt.Errorf("plugin.json does not match the reviewed %s plugin contract", version)
 	}
 	return nil
+}
+
+// Winc 0.3.798 substitutes settings in arguments but not in env. The 0.1.0
+// server accepts only --stdio and --check-indirect, so use literal env for
+// each combination. Omitting inherited keys preserves the user's environment.
+func serverCommands() []any {
+	type object = map[string]any
+	toggles := []string{"inherit", "true", "false"}
+	var commands []any
+	for _, display := range []string{"inherit", "wave", "inline", "both"} {
+		for _, auto := range toggles {
+			for _, indirect := range toggles {
+				for _, notes := range toggles {
+					settings := object{"display": display, "autoCheck": auto, "indirect": indirect, "changelog": notes}
+					command := object{"language": "go-mod-deps", "command": "${setting:server}", "args": []any{"--stdio"}, "when": object{"settings": settings}}
+					env := object{}
+					for key, value := range map[string]string{
+						"GOMOD_LSP_AUTO_CHECK": auto, "GOMOD_LSP_CHECK_INDIRECT": indirect,
+						"GOMOD_LSP_DISPLAY_MODE": display, "GOMOD_LSP_CHANGELOG": notes,
+					} {
+						if value != "inherit" {
+							env[key] = value
+						}
+					}
+					if len(env) > 0 {
+						command["env"] = env
+					}
+					commands = append(commands, command)
+				}
+			}
+		}
+	}
+	return commands
 }
 
 // json.Unmarshal accepts repeated keys. Registry v1 forbids them even in

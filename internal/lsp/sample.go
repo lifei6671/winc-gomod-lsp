@@ -9,7 +9,7 @@ const (
 	sampleModule = "example.com/winc-p0"
 	oldVersion   = "v0.41.0"
 	newVersion   = "v0.42.0"
-	tooltip      = "golang.org/x/mod  v0.41.0 → v0.42.0（离线样例）\n双击只改版本声明，不更新 go.sum。v0 次版本可能不兼容。"
+	tooltip      = "golang.org/x/mod  v0.41.0 → v0.42.0（离线样例）\n双击只改版本声明，不更新 go.sum。"
 )
 
 // The P0 probe is isolated from real queries and workspace upgrades.

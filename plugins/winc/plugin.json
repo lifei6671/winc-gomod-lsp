@@ -3,21 +3,19 @@
   "type": "declarative",
   "id": "lifei6671.go-mod-lsp",
   "name": "Go Module Assistant",
-  "version": "0.1.0",
-  "winc": ">=0.3.601",
+  "version": "0.1.1",
+  "winc": ">=0.3.798",
   "license": "MIT",
-  "description": "Check go.mod dependencies with Go, hover for details and double-click an inline update to change its version.",
+  "description": "在 go.mod 中查看依赖更新。首次打开时可按提示安装语言服务器。",
   "permissions": [
-    {
-      "kind": "process",
-      "command": "gomod-lsp"
-    }
+    "process"
   ],
   "requires": [
     {
-      "program": "gomod-lsp",
-      "message": "请先安装 gomod-lsp 并将其加入 Winc 的 PATH。",
-      "url": "https://github.com/lifei6671/winc-gomod-lsp"
+      "program": "${setting:server}",
+      "install": "install-server",
+      "message": "旧路径失效时请改选 Go 安装的程序，或恢复「自动」后安装。完成后重开 go.mod。",
+      "url": "https://github.com/lifei6671/winc-gomod-lsp/blob/master/INSTALL.md"
     }
   ],
   "contributes": {
@@ -30,17 +28,244 @@
         "fileNames": [
           "go.mod",
           "go.sum"
+        ],
+        "nameChars": [
+          ".",
+          "-",
+          "+"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "id": "install-server",
+        "title": "安装或升级 gomod-lsp 到 Go 目录",
+        "command": "go",
+        "args": [
+          "install",
+          "github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.1"
+        ],
+        "shell": false,
+        "in": "background",
+        "requires": [
+          {
+            "program": "go",
+            "message": "请先安装 Go 1.26 或更高版本，重新启动 Winc 后再安装 gomod-lsp。",
+            "url": "https://go.dev/dl/"
+          }
+        ]
+      },
+      {
+        "id": "server-version",
+        "title": "查看插件选用的 gomod-lsp 版本",
+        "command": "${setting:server}",
+        "args": ["--version"],
+        "shell": false,
+        "in": "background"
+      }
+    ],
+    "settings": [
+      {
+        "key": "server",
+        "title": "语言服务器路径",
+        "type": "choice",
+        "discover": {
+          "auto": "gomod-lsp",
+          "path": {
+            "windows": [
+              "gomod-lsp.exe"
+            ],
+            "default": [
+              "gomod-lsp"
+            ]
+          },
+          "files": {
+            "windows": [
+              "~/go/bin/gomod-lsp.exe"
+            ],
+            "default": [
+              "~/go/bin/gomod-lsp"
+            ]
+          },
+          "browse": "file"
+        }
+      },
+      {
+        "key": "autoCheck",
+        "title": "打开或保存时检查更新",
+        "type": "choice",
+        "default": "inherit",
+        "options": [
+          "inherit",
+          "true",
+          "false"
+        ],
+        "optionLabels": [
+          "沿用环境（默认开启）",
+          "开启",
+          "关闭"
+        ]
+      },
+      {
+        "key": "indirect",
+        "title": "检查间接依赖",
+        "type": "choice",
+        "default": "inherit",
+        "options": [
+          "inherit",
+          "true",
+          "false"
+        ],
+        "optionLabels": [
+          "沿用环境（默认关闭）",
+          "开启",
+          "关闭"
+        ]
+      },
+      {
+        "key": "display",
+        "title": "更新提示方式",
+        "type": "choice",
+        "default": "inherit",
+        "options": [
+          "inherit",
+          "wave",
+          "inline",
+          "both"
+        ],
+        "optionLabels": [
+          "沿用环境（默认波浪线）",
+          "波浪线",
+          "内联提示",
+          "波浪线和内联提示"
+        ]
+      },
+      {
+        "key": "changelog",
+        "title": "悬停时下载模块查看更新日志",
+        "type": "choice",
+        "default": "inherit",
+        "options": [
+          "inherit",
+          "true",
+          "false"
+        ],
+        "optionLabels": [
+          "沿用环境（默认开启）",
+          "开启",
+          "关闭"
         ]
       }
     ],
     "languageServers": [
-      {
-        "language": "go-mod-deps",
-        "command": "gomod-lsp",
-        "args": [
-          "--stdio"
-        ]
-      }
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"inherit","changelog":"inherit"}}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"inherit","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"true","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inherit","autoCheck":"false","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"inherit","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"true","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"wave","autoCheck":"false","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"wave","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"inherit","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"true","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"inline","autoCheck":"false","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"inline","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"inherit","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"true","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"true","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"inherit","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"inherit","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"inherit","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"true","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"true","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"true","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"true","GOMOD_LSP_CHANGELOG":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"false","changelog":"inherit"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"false","changelog":"true"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"true"}},
+      {"language":"go-mod-deps","command":"${setting:server}","args":["--stdio"],"when":{"settings":{"display":"both","autoCheck":"false","indirect":"false","changelog":"false"}},"env":{"GOMOD_LSP_DISPLAY_MODE":"both","GOMOD_LSP_AUTO_CHECK":"false","GOMOD_LSP_CHECK_INDIRECT":"false","GOMOD_LSP_CHANGELOG":"false"}}
     ]
   }
 }

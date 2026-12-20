@@ -5,6 +5,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/lifei6671/winc-gomod-lsp/internal/gocli"
 	"github.com/sourcegraph/jsonrpc2"
 )
 
@@ -61,6 +62,16 @@ func (s *server) setDisplay(ctx context.Context, c *jsonrpc2.Conn, t target) boo
 }
 
 func (d *openDocument) publish(ctx context.Context, c *jsonrpc2.Conn) {
+	// Winc logs window/showMessage. Keep the toolchain warning visible even
+	// when dependency updates are configured to use inline hints only.
+	if d.parsed != nil && !d.checking && d.report.Err == gocli.ErrNotFound {
+		start := d.parsed.ModuleStart
+		if r, err := d.snapshot.Range(start, start+len("module")); err == nil {
+			d.publishDiagnostics(ctx, c, []object{{"range": r, "severity": 2, "source": "gomod-lsp",
+				"code": "GO_NOT_FOUND", "message": missingGoMessage}})
+			return
+		}
+	}
 	if d.mode == inline || !d.fresh(time.Now()) {
 		d.clearDiagnostics(ctx, c)
 		return
@@ -82,6 +93,10 @@ func (d *openDocument) publish(ctx context.Context, c *jsonrpc2.Conn) {
 		items = append(items, object{"range": r, "severity": 3, "source": "gomod-lsp",
 			"message": "可更新至 " + d.report.Results[i].Candidate})
 	}
+	d.publishDiagnostics(ctx, c, items)
+}
+
+func (d *openDocument) publishDiagnostics(ctx context.Context, c *jsonrpc2.Conn, items []object) {
 	if len(items) == 0 {
 		d.clearDiagnostics(ctx, c)
 		return

@@ -1,11 +1,45 @@
 # Go Module Assistant
 
-In go.mod, directives, module paths, complete versions and comments use the active Winc theme. Semantic highlighting works offline and independently of update hints. Go source files and go.sum keep their existing highlighting.
+Hover over a version in go.mod to see the available update, release date and changelog. Server 0.1.1 also supports hovering over dependency names. Server 0.1.0 only recognizes versions.
 
-Install gomod-lsp separately from a verified server ZIP or build it from source, add it and Go to Winc's PATH, install this local plugin and review the permission to launch gomod-lsp. This plugin matches the exact filenames go.mod and go.sum. Winc syncs open go.sum text and document versions to the local server only for conflict detection. Opening go.sum does not trigger dependency checks.
+## First use
 
-Open or save go.mod and hover over an underlined version for the current and target versions, update type, Go version timestamp and release notes. On first hover the server may run go mod download on temporary copies to read up to three lines from the candidate module's changelog. Set GOMOD_LSP_CHANGELOG=false to disable this download. Set GOMOD_LSP_CHECK_INDIRECT=true to include indirect requirements. Full upgrades remain limited to direct dependencies. Use the refresh code action to check again. Checks, release notes and upgrade plans use private copies under the system temp directory. Go runs from the original module directory to preserve relative replacements, with workspace mode disabled. It leaves the original go.mod and go.sum untouched. Go may access the network and populate its cache. Configure private module rules first. Set GOMOD_LSP_AUTO_CHECK=false before starting Winc to disable automatic checks.
+**0.1.1 is an unpublished preview.** An existing 0.1.0 server will still work. To try the new server, stop it in the status bar and run `go install ./cmd/gomod-lsp` from the repository root, or select an extracted server binary. The Install button requires v0.1.1 on your Go proxy.
 
-Use Alt+Enter on line one of go.mod to switch between wavy underlines, inline hints and both for this session. Set GOMOD_LSP_DISPLAY_MODE to wave (default), inline or both before launching Winc. For inline hints, enable them in Winc and double-click an update next to the version to change that declaration. Undo in the editor or save to check again. Wait for hints to refresh after typing. This edit leaves go.sum untouched.
+1. Use Winc 0.3.798 or later. Install [Go 1.26 or later](https://go.dev/dl/) and restart Winc.
+2. In Settings → Modules, turn on Plugins and Language Servers. Enable Go Module Assistant. Winc requires permission to start arbitrary programs for a selectable server path. Check the plugin source and choose only a trusted gomod-lsp.
+3. Open **go.mod**. Auto looks for gomod-lsp on PATH. Once the version is published, click Install if Winc reports a missing server. Wait for Go to download and build it.
+4. If Winc still cannot find the server, select the installed executable in plugin settings. Reopen go.mod or choose Start Language Server at the bottom right. Enable the server for this project when prompted.
 
-Only the locally patched Windows amd64 client identified as Winc 0.3.798-p4.1 enables full upgrades. Open and save both files, then use Alt+Enter on a direct dependency. The upgrade action runs go get on temporary copies and proposes versioned editor changes. Review both buffers, save and test. Undo each file separately. On stock Winc, run go get manually after saving.
+Open Quick Fix on the first line of a valid, saved go.mod. Three display options confirm the server is connected. Run a check in a module with direct dependencies. If server 0.1.1 cannot find Go, it marks the module keyword with a warning. Check Winc’s PATH and restart Winc.
+
+| Keymap | Quick Fix | Command palette | Hover |
+| --- | --- | --- | --- |
+| IntelliJ | Alt+Enter | Ctrl+Shift+A | Ctrl+Q |
+| VS Code | Ctrl+. | Ctrl+Shift+P or F1 | Ctrl+K then Ctrl+I |
+
+On macOS, IntelliJ uses Option+Enter, Cmd+Shift+A and F1 or Ctrl+J respectively. For VS Code on macOS, replace Ctrl with Cmd.
+
+## Upgrading from the 0.1.0 marketplace plugin
+
+Update through the marketplace when available. Replacing a marketplace plugin with a ZIP or a local installation clears its update source. To try the preview, keep the old executable and configuration and load the extracted folder as a development plugin. For hover and progress features alone, keep the 0.1.0 plugin and upgrade just the server.
+
+Before reverting, stop the server. Plugin 0.1.0 ignores the new path and preferences. Put the desired executable's directory first on PATH, restore the original environment, and check `gomod-lsp --version`. To revert the server too, restore or reinstall the 0.1.0 executable. Remove only the development registration, check that the marketplace plugin is enabled, then quit and reopen Winc.
+
+## Settings and updates
+
+Open Settings → Plugins → Installed → Go Module Assistant and select the plugin's Settings tab. Check both required programs. If a saved path no longer exists, choose the executable under 语言服务器路径 or switch back to Auto and reopen settings to use Install.
+
+Back up the path, arguments and `env` from `lsp.commands.go-mod-deps` before resetting anything. Winc 0.3.798 can fail to save or reload this language key. Select the executable in the plugin, map the four preferences from the old environment and merge other required variables into `lsp.servers.gomod-lsp.env`. The flags `-check-indirect`, `--check-indirect` and explicit `=true` enable indirect checks. An explicit `=false` disables them. Use the old environment only if the flag was absent. Then restore the default for Go Module. If Winc rejects the language key, quit Winc and remove only the migrated command entry.
+
+Values in Winc’s `lsp.servers.gomod-lsp.env` take precedence over explicit plugin choices. Plugin choices take precedence over inherited environment variables. With no overrides, opening or saving go.mod checks direct dependencies and marks updates with a wavy underline. Run a manual check from Quick Fix on line one. For inline updates, enable Winc inlay hints. Double-click an arrow to change just that version. Undo is supported. For a full upgrade, run `go get module@version` in the module directory and review the changes.
+
+With the 0.1.1 server, checks and changelog downloads taking longer than 300 ms show progress in the status bar. Hover over the server name to see the task. The indicator clears when work finishes.
+
+If Go installed the server outside PATH, select it from the list or browse to it. Run `go env GOBIN GOPATH` to find the directory. Use GOBIN if set, otherwise use `bin` under the first GOPATH entry (usually `~/go/bin`).
+
+Once released, stop the old server and run “安装或升级 gomod-lsp 到 Go 目录” to install 0.1.1 into Go’s bin directory. Select the new executable and run “查看插件选用的 gomod-lsp 版本” before restarting. An active custom command takes priority. Update its executable path directly, keep its arguments and environment, and check that path with `--version`. Verify the running process after restarting. The plugin query only checks the plugin selection.
+
+Configure private module access before checking. Go may access the network and update its cache. Hovering can download a candidate module for release notes. Open go.sum files are synced for conflict detection only. Ordinary .go files are unaffected.
+
+[Manual installation and troubleshooting](https://github.com/lifei6671/winc-gomod-lsp/blob/master/INSTALL.md)

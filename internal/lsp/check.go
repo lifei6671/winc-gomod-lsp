@@ -9,10 +9,10 @@ import (
 	"github.com/lifei6671/winc-gomod-lsp/internal/gocli"
 	"github.com/lifei6671/winc-gomod-lsp/internal/update"
 	"github.com/sourcegraph/jsonrpc2"
-	"golang.org/x/mod/semver"
 )
 
 const refreshCommand = "gomod.refresh"
+const missingGoMessage = "找不到 Go，无法检查依赖更新。请安装 Go 或将 go 加入 PATH，然后完全退出并重开 Winc。"
 
 func (d *openDocument) queryable() bool {
 	if d == nil || d.parsed == nil || d.parsed.Module == sampleModule {
@@ -67,13 +67,19 @@ func (s *server) schedule(session context.Context, c *jsonrpc2.Conn, d *openDocu
 		if debounce && !waitFor(ctx, 350*time.Millisecond) {
 			return
 		}
+		title := "正在检查依赖版本"
+		if force {
+			title = "正在重新检查依赖版本"
+		}
 		for attempt := 0; ; attempt++ {
 			started := time.Now()
 			// A module directory may have become a junction during backoff.
 			file, err := document.Resolve(d.snapshot.URI, s.roots)
 			r := update.Report{Err: gocli.ErrFiles}
 			if err == nil && file.ModuleRoot == d.snapshot.ModuleRoot {
+				finish := s.progress(ctx, c, title)
 				r = s.checker.Check(ctx, d.snapshot, d.parsed, force && attempt == 0)
+				finish()
 			}
 			s.mu.Lock()
 			if ctx.Err() != nil || s.docs[d.snapshot.URI] != d || s.shutdown {
@@ -84,6 +90,10 @@ func (s *server) schedule(session context.Context, c *jsonrpc2.Conn, d *openDocu
 			d.report = r
 			d.standalone = file.WorkFile != "" || file.WorkErr != nil
 			d.checking = false
+			if r.Err == gocli.ErrNotFound && !s.goMissingNotified {
+				s.goMissingNotified = true
+				_ = c.Notify(session, "window/showMessage", object{"type": 2, "message": missingGoMessage})
+			}
 			d.publish(session, c)
 			if r.Err == nil && len(r.Results) != 0 {
 				d.timer = time.AfterFunc(time.Until(r.ExpiresAt), func() {
@@ -143,30 +153,39 @@ func (s *server) queueRefresh(session context.Context, c *jsonrpc2.Conn) {
 	})
 }
 
-func (d *openDocument) dependencyAt(p position) int {
+func (d *openDocument) dependencyAt(p position) (index, start, end int) {
 	off, err := d.snapshot.Offset(p)
 	if err != nil {
-		return -1
+		return -1, 0, 0
 	}
 	for i, dep := range d.parsed.Require {
-		if (!dep.Indirect || d.indirect) && off >= dep.VersionStart && off < dep.VersionEnd {
-			return i
+		if dep.Indirect && !d.indirect {
+			continue
+		}
+		if off >= dep.VersionStart && off < dep.VersionEnd {
+			return i, dep.VersionStart, dep.VersionEnd
+		}
+		if off >= dep.PathStart && off < dep.PathEnd {
+			return i, dep.PathStart, dep.PathEnd
 		}
 	}
-	return -1
+	return -1, 0, 0
 }
 
 func (d *openDocument) status(p position) object {
-	i := d.dependencyAt(p)
+	i, start, end := d.dependencyAt(p)
 	if i < 0 {
 		return nil
 	}
-	dep := d.parsed.Require[i]
-	r, err := d.snapshot.Range(dep.VersionStart, dep.VersionEnd)
+	r, err := d.snapshot.Range(start, end)
 	if err != nil {
 		return nil
 	}
-	return object{"contents": object{"kind": "plaintext", "value": d.description(i, time.Now())}, "range": r}
+	now := time.Now()
+	if d.markdown && d.fresh(now) && d.matches(i) {
+		return object{"contents": object{"kind": "markdown", "value": d.updateCard(i)}, "range": r}
+	}
+	return object{"contents": object{"kind": "plaintext", "value": d.description(i, now)}, "range": r}
 }
 
 func (d *openDocument) description(i int, now time.Time) string {
@@ -197,7 +216,9 @@ func (d *openDocument) summary(i int, now time.Time) string {
 		text = "检查超时（QUERY_TIMEOUT）"
 	case report.Err == gocli.ErrSum:
 		text = "缺少依赖校验和，请检查 go.sum（SUM_REQUIRED）"
-	case report.Err == gocli.ErrTooOld || report.Err == gocli.ErrNotFound:
+	case report.Err == gocli.ErrNotFound:
+		text = missingGoMessage + "（GO_NOT_FOUND）"
+	case report.Err == gocli.ErrTooOld:
 		text = "请安装或选择合适的 Go 工具链（" + report.Err.Error() + "）"
 	case report.Err != nil:
 		text = "检查失败（" + report.Err.Error() + "）"
@@ -221,23 +242,14 @@ func (d *openDocument) summary(i int, now time.Time) string {
 		if !d.matches(i) {
 			return "请重新检查依赖版本"
 		}
-		kind := "补丁版本"
-		if r.Kind == "minor" {
-			kind = "次版本"
-		}
-		text = "可更新至 " + r.Candidate + "\n升级类型 " + kind
+		text = "可更新至 " + r.Candidate + "\n升级类型 " + updateKind(r)
 		if r.Published.IsZero() {
 			text += "\n发布时间 未提供"
 		} else {
 			text += "\n发布时间 " + r.Published.Local().Format("2006-01-02 15:04 -07:00")
 		}
-		if note := d.notes[i]; note != "" {
+		if note := d.releaseNote(i); note != "" {
 			text += "\n更新日志 " + note
-		} else if d.hover != nil && d.hover.index == i {
-			text += "\n更新日志 加载中，请稍后再次悬停"
-		}
-		if r.Kind == "minor" && semver.Major(r.Candidate) == "v0" {
-			text += "\nv0 次版本可能不兼容"
 		}
 	case update.Current:
 		text += "未发现可用更新"
@@ -250,6 +262,33 @@ func (d *openDocument) summary(i int, now time.Time) string {
 	default:
 		text += "无法确认更新"
 	}
+	text += d.warnings(i)
+	text = fmt.Sprintf("%s\n检查时间 %s", text, report.CheckedAt.Local().Format(time.DateTime))
+	if r.State == update.Available && d.mode != wave {
+		text += "\n" + editReminder
+	}
+	return text
+}
+
+const editReminder = "双击提示只改版本声明，不更新 go.sum。\n保存后可运行 go mod tidy 并测试项目。"
+
+func updateKind(r update.Result) string {
+	if r.Kind == "minor" {
+		return "次版本"
+	}
+	return "补丁版本"
+}
+
+func (d *openDocument) releaseNote(i int) string {
+	if d.hover != nil && d.hover.index == i {
+		return "加载中，完成后请在依赖名和版本号之间切换悬停"
+	}
+	return d.notes[i]
+}
+
+func (d *openDocument) warnings(i int) string {
+	r := d.report.Results[i]
+	var text string
 	if r.Selected != "" && r.Selected != d.parsed.Require[i].Canonical {
 		text += "\nGo 选中 " + r.Selected
 	}
@@ -258,10 +297,6 @@ func (d *openDocument) summary(i int, now time.Time) string {
 	}
 	if r.Deprecated != "" {
 		text += "\nGo 报告模块已废弃"
-	}
-	text = fmt.Sprintf("%s\n检查时间 %s", text, report.CheckedAt.Local().Format(time.DateTime))
-	if r.State == update.Available && d.mode != wave {
-		text += "\n双击提示只改版本声明，不更新 go.sum。\n保存后可运行 go mod tidy 并测试项目。"
 	}
 	return text
 }

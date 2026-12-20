@@ -37,6 +37,55 @@ func displayEnv(t *testing.T, mode, indirect string) {
 	t.Setenv("GOMOD_LSP_CHANGELOG", "true")
 }
 
+func TestMissingGoWarning(t *testing.T) {
+	for _, tc := range []struct{ mode, auto, module string }{
+		{"inline", "true", "module example.com/demo"},
+		{"wave", "false", "module (\n example.com/demo\n)"},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			displayEnv(t, tc.mode, "false")
+			t.Setenv("GOMOD_LSP_AUTO_CHECK", tc.auto)
+			testproxy.Start(t, nil)
+			src := "// 项目说明\r\n  " + tc.module + "\n\ngo 1.23\n\nrequire example.com/lib v1.0.0\n"
+			s := testproxy.Module(t, src, testproxy.Sum)
+			uri := fileURI(filepath.Join(s.ModuleRoot, "go.mod"))
+			path := os.Getenv("PATH")
+			t.Setenv("PATH", t.TempDir())
+			p := startConfigured(t, false, object{})
+			check := func() {
+				p.open(uri, src)
+				if tc.auto == "false" {
+					actions := p.actions(uri, 0)
+					p.call("workspace/executeCommand", actions[0].Command, nil)
+				}
+			}
+			for i := 0; i < 2; i++ {
+				check()
+				if i == 0 {
+					if m := p.read(); m.Method != "window/showMessage" || !strings.Contains(m.Params.Message, "PATH") {
+						t.Fatal(m)
+					}
+				}
+				item := p.diagnostics(uri, 1).Params.Diagnostics[0]
+				want := span{Start: position{Line: 1, Character: 2}, End: position{Line: 1, Character: 8}}
+				if item.Range != want || item.Severity != 2 || !strings.Contains(item.Message, "找不到 Go") {
+					t.Fatal(item)
+				}
+				p.send(object{"method": "textDocument/didClose", "params": query(uri)})
+				p.diagnostics(uri, 0)
+			}
+			if tc.mode == "wave" {
+				t.Setenv("PATH", path)
+				check()
+				if item := p.diagnostics(uri, 1).Params.Diagnostics[0]; !strings.Contains(item.Message, "v1.2.0") {
+					t.Fatal(item)
+				}
+			}
+			p.stop()
+		})
+	}
+}
+
 func TestDisplayModes(t *testing.T) {
 	displayEnv(t, "", "")
 	var indirect, downloads atomic.Int32
@@ -172,12 +221,12 @@ func TestIndirectHoverAndSafety(t *testing.T) {
 		time.Sleep(time.Second)
 		got = p.hoverAt(uri, at)
 	}
-	for _, want := range []string{"间接依赖", "当前版本 v0.1.0", "可更新至 v0.2.0", "升级类型 次版本", "发布时间 " + time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC).Local().Format("2006-01-02 15:04 -07:00"), "新增批量查询接口", "修复空结果处理", "可能不兼容"} {
+	for _, want := range []string{"间接依赖", "当前版本 v0.1.0", "可更新至 v0.2.0", "升级类型 次版本", "发布时间 " + time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC).Local().Format("2006-01-02 15:04 -07:00"), "新增批量查询接口", "修复空结果处理"} {
 		if !strings.Contains(got, want) {
 			t.Fatal(want, got)
 		}
 	}
-	if strings.Contains(got, "Future") || strings.Contains(got, "Old") || p.hoverAt(uri, at) != got {
+	if strings.Contains(got, "可能不兼容") || strings.Contains(got, "Future") || strings.Contains(got, "Old") || p.hoverAt(uri, at) != got {
 		t.Fatal(got)
 	}
 	p.request("workspace/executeCommand", object{"command": upgradeCommand, "arguments": []target{{URI: uri, Version: 1, Generation: 2, SumGeneration: 1, Path: "example.com/other", Declared: "v0.1.0", Candidate: "v0.2.0"}}})

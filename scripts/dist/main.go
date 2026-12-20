@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"debug/buildinfo"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -14,8 +15,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lifei6671/winc-gomod-lsp/internal/lsp"
 	"golang.org/x/mod/semver"
@@ -95,8 +98,20 @@ func run(out, tag string, pluginOnly bool) error {
 	if err := os.WriteFile(filepath.Join(stage, "SHA256SUMS"), sums.Bytes(), 0644); err != nil {
 		return err
 	}
-	if err := os.Rename(stage, out); err != nil {
-		return err
+	// On Windows a newly written ZIP can briefly be open without delete sharing.
+	// Retry only the final directory rename, never rebuild or replace an output.
+	for attempt := 0; ; attempt++ {
+		err := os.Rename(stage, out)
+		if err == nil {
+			break
+		}
+		if runtime.GOOS != "windows" || !errors.Is(err, fs.ErrPermission) || attempt == 3 {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond << attempt)
+		if _, statErr := os.Lstat(out); !errors.Is(statErr, fs.ErrNotExist) {
+			return err
+		}
 	}
 	fmt.Print(sums.String())
 	return nil
@@ -104,7 +119,7 @@ func run(out, tag string, pluginOnly bool) error {
 
 func serverDocs() (map[string][]byte, error) {
 	files := map[string][]byte{"VERSION": []byte(version + "\n")}
-	for _, name := range []string{"LICENSE", "CHANGELOG.md", "INSTALL.md"} {
+	for _, name := range []string{"LICENSE", "CHANGELOG.md", "INSTALL.md", "docs/evidence/installation/market-dev-0.1.1.jpg"} {
 		b, err := os.ReadFile(name)
 		if err != nil {
 			return nil, err

@@ -13,12 +13,13 @@ import (
 )
 
 type File struct {
-	Module    string
-	Go        string
-	Toolchain string
-	Require   []Dependency
-	Replace   []Replacement
-	Exclude   []module.Version
+	Module      string
+	ModuleStart int // byte offset of the module keyword, after any leading comments
+	Go          string
+	Toolchain   string
+	Require     []Dependency
+	Replace     []Replacement
+	Exclude     []module.Version
 }
 
 type Replacement struct {
@@ -30,6 +31,7 @@ type Dependency struct {
 	Declared                 string // unquoted spelling before Go canonicalization
 	Canonical                string
 	Indirect                 bool
+	PathStart, PathEnd       int
 	VersionStart, VersionEnd int // original UTF-8 bytes, including quotes, end exclusive
 }
 
@@ -64,7 +66,17 @@ func Parse(text string) (*File, error) {
 	if f.Module == nil || f.Module.Mod.Path == "" {
 		return nil, errors.New("missing module path")
 	}
-	out := &File{Module: f.Module.Mod.Path, Require: make([]Dependency, 0, len(f.Require))}
+	start, _ := f.Module.Syntax.Span()
+	if f.Module.Syntax.InBlock {
+		// In a module (...) block the inner line starts at the module path.
+		for _, stmt := range f.Syntax.Stmt {
+			if block, ok := stmt.(*xmod.LineBlock); ok && len(block.Line) == 1 && block.Line[0] == f.Module.Syntax {
+				start = block.Start
+				break
+			}
+		}
+	}
+	out := &File{Module: f.Module.Mod.Path, ModuleStart: start.Byte, Require: make([]Dependency, 0, len(f.Require))}
 	if f.Go != nil {
 		out.Go = f.Go.Version
 	}
@@ -121,6 +133,7 @@ func dependency(text string, req *xmod.Require) (Dependency, error) {
 		return Dependency{}, errors.New("version token does not match parsed version")
 	}
 	return Dependency{Path: req.Mod.Path, Declared: version, Canonical: req.Mod.Version, Indirect: req.Indirect,
+		PathStart: to.Byte - len(raw), PathEnd: to.Byte - len(raw) + len(path),
 		VersionStart: to.Byte - len(token), VersionEnd: to.Byte}, nil
 }
 

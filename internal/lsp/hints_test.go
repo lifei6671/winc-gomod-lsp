@@ -59,9 +59,12 @@ func TestRealHints(t *testing.T) {
 		note           string
 	}{
 		{"↑ v1.2.0", `"v1.2.0"`, 19, 27, "已撤回"},
-		{"↑ v0.2.0", "v0.2.0", 19, 25, "v0 次版本可能不兼容"},
+		{"↑ v0.2.0", "v0.2.0", 19, 25, "可更新至 v0.2.0"},
 	} {
 		h := got[i]
+		if strings.Contains(h.Tooltip, "可能不兼容") {
+			t.Fatal(h.Tooltip)
+		}
 		r := span{Start: position{Line: 5 + i, Character: w.start}, End: position{Line: 5 + i, Character: w.end}}
 		if h.Label != w.label || !h.PaddingLeft || h.Position != r.End || !slices.Equal(h.TextEdits, []edit{{Range: r, NewText: w.newText}}) {
 			t.Fatalf("hint %d: %+v", i, h)

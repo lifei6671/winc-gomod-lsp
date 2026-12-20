@@ -1,103 +1,118 @@
-# winc-gomod-lsp
+# Go Module Assistant
 
-独立的 Go Modules 语言服务器和 Winc 声明式插件。打开或保存 `go.mod` 后自动检查直接依赖。**可升级的版本号下方默认显示波浪线。** 悬停查看当前版本、可更新到的最新稳定版本、升级类型、发布时间和更新日志摘要。可在代码操作中选择“重新检查依赖版本”。
+在 Winc 里打开 `go.mod`，查看哪些依赖有新版本。悬停依赖名或版本号可以查看更新详情，开启内联提示后还可以双击箭头修改版本。
 
-## go.mod 语义高亮
-
-模块路径和版本号各自整段着色，保留 `/v2`、预发布后缀、伪版本和引号。指令和注释使用当前 Winc 主题的关键字色与注释色。无需额外配置，关闭自动检查或离线时仍然生效。已有插件只需更新服务端并重启语言服务器。
-
-| Winc Night，混合模式 | Winc Paper，波浪线模式 |
+| 你的情况 | 从这里开始 |
 | --- | --- |
-| ![深色主题](docs/evidence/semantic/night.jpg) | ![浅色主题](docs/evidence/semantic/paper.jpg) |
+| 市场版 0.1.0 还没配好 | [安装市场版语言服务器](INSTALL.md#使用市场版-010) |
+| 已在用 0.1.0，想升级或试用 | [保留市场更新来源和旧设置](#从-010-升级) |
+| 全新安装 0.1.1 预览版 | [安装插件并连接服务器](#首次安装) |
+| 想结束试用，退回市场版 | [恢复旧程序和偏好](INSTALL.md#退回市场版-010) |
 
-示例开启了间接依赖检查。参见[悬停日志](docs/evidence/semantic/paper-hover.jpg)和[实机验证记录](docs/semantic-validation.md)。
+## 首次安装
 
-## 提示方式
+准备好 **Winc 0.3.798 或更高版本**和 [Go 1.26 或更高版本](https://go.dev/dl/)。刚装好 Go 时，完全退出 Winc 再打开。使用私有模块时，请先配置 Go 的私有模块访问规则。
 
-将光标放在 `go.mod` **第一行**，按 `Alt+Enter` 选择“仅显示波浪线”“仅显示内联提示”或“波浪线和内联提示”。选择对当前语言服务器会话生效，不修改项目文件。内联和混合模式需要启用 Winc 内联提示。双击 `↑ vX.Y.Z` 只修改该版本声明，Ctrl+Z 可撤销。
+1. **开启模块。** 点击 Winc 右下角的齿轮，在「设置 → 模块」开启「插件」和「语言服务器」。[查看开关位置](docs/evidence/installation/modules.jpg)
+2. **启用插件。** 在「设置 → 插件 → 添加插件 → 选择 ZIP 压缩包」选择 `lifei6671.go-mod-lsp-0.1.1.zip`，在「已安装」中开启 Go Module Assistant。也可[选择仓库中的插件目录](INSTALL.md#从仓库安装预览版)。为支持选择本机程序，插件需要启动任意程序的权限，请先核对来源。
+3. **准备服务器。** 插件 ZIP 不含服务器。如果已经安装，可直接打开项目。**0.1.1 尚未发布**，首次试用请在仓库根目录运行 `go install ./cmd/gomod-lsp`，或解压对应平台的服务器 ZIP，在下方的「语言服务器路径」中选择其中的程序。
+4. **打开项目的 `go.mod`。** Winc 默认从 `PATH` 查找 `gomod-lsp`，首次连接时在右上角点[「启用」](docs/evidence/installation/enable.jpg)。在已保存的有效文件第一行打开「快速修复」，看到三种提示方式即表示已连接。在有直接依赖的项目中选择「重新检查依赖版本」，悬停版本号查看检查结果。
 
-要指定启动默认值，在启动 Winc 前设置以下进程环境变量，然后完全退出并重新启动编辑器。
+### 常用快捷键
 
-| 环境变量 | 默认值 | 可选值 |
+| 键位方案 | 快速修复 | 命令面板 | 悬停详情 |
+| --- | --- | --- | --- |
+| IntelliJ | Alt+Enter | Ctrl+Shift+A | Ctrl+Q |
+| VS Code | Ctrl+. | Ctrl+Shift+P 或 F1 | Ctrl+K 再按 Ctrl+I |
+
+macOS 的 IntelliJ 键位依次为 Option+Enter、Cmd+Shift+A、F1 或 Ctrl+J。VS Code 键位将表中的 Ctrl 换为 Cmd。改过快捷键时，请在「设置 → 快捷键」查看当前绑定。
+
+### 找不到程序怎么办
+
+版本发布后，缺少服务器时可直接点右上角「安装」。Winc 会在后台调用 Go 下载并编译。完成后重开 `go.mod`，也可以从右下角选择[「启动语言服务器」](docs/evidence/installation/start-server.jpg)。
+
+![首次打开文件时的安装入口](docs/evidence/installation/go-install-prompt.jpg)
+
+**如果提示[「安装命令已执行完毕，但仍未找到」](docs/evidence/installation/fresh-path-warning.jpg)**，请打开「设置 → 插件 → 已安装 → Go Module Assistant → 设置 → 语言服务器路径」。在下拉列表选择 `~\go\bin\gomod-lsp.exe`，然后重开 `go.mod` 并为当前项目启用服务器。无需重复安装或修改系统 PATH。
+
+![从候选列表选择 Go 安装的程序](docs/evidence/installation/fresh-path-choice.jpg)
+
+Windows 常见位置是 `%USERPROFILE%\go\bin\gomod-lsp.exe`，macOS 和 Linux 通常是 `~/go/bin/gomod-lsp`。列表里没有时，运行 `go env GOBIN GOPATH`，按[实际安装目录](INSTALL.md#已安装但找不到程序)浏览选择。
+
+## 从 0.1.0 升级
+
+**市场用户请保留市场安装的插件。** 用 ZIP 或「选择插件所在目录」替换市场版会清除原更新来源，后续无法按原来源检查更新。0.1.1 尚未发布，可按需要选择以下方式。
+
+- **只要新版浮层和进度**，保留 0.1.0 插件，[单独升级服务器](INSTALL.md#只升级服务器)。0.1.0 插件没有安装和版本查询命令。
+- **需要新版插件设置和安装入口**，等市场收录后从原来源更新。提前试用时，用[「加载开发插件」](INSTALL.md#保留市场版试用新版插件)临时加载 0.1.1。原来通过 ZIP 安装的用户可用新版 ZIP 替换，再重新开启插件。
+
+0.1.1 插件需要 **Winc 0.3.798 或更高版本**，仍能启动 0.1.0 服务器。为支持选择程序路径，权限由仅运行 `gomod-lsp` 扩大到运行任意程序，请核对来源再启用。
+
+**以前手填过命令？** 先备份旧程序和 `config.json`，尤其是 `lsp.commands.go-mod-deps` 的路径、参数和 `env`。生效的自定义命令优先于插件。Winc 0.3.798 可能无法保存或在重启后识别这条命令。插件不会自动迁移它。请按[迁移示例](INSTALL.md#迁移旧命令和环境变量)先选原程序、转移参数和环境变量，最后再恢复默认命令。例如原命令有 `-check-indirect` 时，即使旧环境变量写了 `false`，也应在插件里开启「检查间接依赖」。
+
+**需要退回 0.1.0 时**，先停止服务器，把保留的程序目录放在 PATH 前面，恢复原环境变量，再移除开发插件登记。旧插件不会使用新版的路径和偏好，回退插件也不会自动降级服务器。[查看完整回退步骤](INSTALL.md#退回市场版-010)
+
+| 服务器版本 | 悬停位置 | 详情和进度 |
 | --- | --- | --- |
-| `GOMOD_LSP_DISPLAY_MODE` | `wave` 波浪线 | `inline` 内联，`both` 混合 |
-| `GOMOD_LSP_CHECK_INDIRECT` | `false` | `true` 同时检查显式标有 `// indirect` 的依赖。完整升级仍仅限直接依赖 |
-| `GOMOD_LSP_CHANGELOG` | `true` | `false` 禁止因悬停而下载候选模块 |
-| `GOMOD_LSP_AUTO_CHECK` | `true` | `false` 仅手动检查 |
+| 0.1.0 | 版本号 | 纯文本详情，无任务进度 |
+| 0.1.1 | 依赖名或版本号 | 分组详情，耗时任务显示进度 |
 
-如果只有 `// indirect` 行有更新，默认不会显示波浪线。在 Winc 中可将 Go Module（`go-mod-deps`）的语言服务器命令设为 `gomod-lsp -stdio -check-indirect`，也可将程序名换成绝对路径。重启语言服务器后生效。显式参数优先于环境变量，`-check-indirect=false` 可关闭。旧版程序不识别此参数，请先确认命令指向新版。
+## 升级服务器
 
-首次悬停可升级的版本号时，服务器可能通过 `go mod download` 下载该版本的完整模块包到 Go 缓存。只读取包根目录内能匹配目标版本的日志，最多展示三行。网络慢时先显示版本信息，稍后再次悬停查看日志。发布时间来自 Go 的版本时间，可能与网站发布公告时间不同。没有时间或日志时明确标注。详见[显示模式与实测记录](docs/display-validation.md)。
+以下步骤适用于 **0.1.1 插件**。Winc 的「已找到」只表示程序存在。请先根据下表查版本。已经达到目标版本或更高时无需重装。
 
-服务器从 PATH 启动 Go。版本检查、悬停读取日志和升级求解都使用系统临时目录中的独立副本。Go 的工作目录仍是原模块目录，相对 `replace` 无需改写。Go 可能访问模块代理、校验服务和版本库，更新本地模块缓存。使用私有依赖时请先配置好 Go 的代理和私有模块规则。启动 Winc 前可设置环境变量 `GOMOD_LSP_AUTO_CHECK=false` 关闭自动检查，保留手动刷新。
+| 启动方式 | 如何确认版本 | 升级后怎么切换 |
+| --- | --- | --- |
+| 插件管理 | 从[命令面板](#常用快捷键)运行「查看插件选用的 gomod-lsp 版本」 | 如果仍是旧版，在「语言服务器路径」选中 Go 目录的新程序 |
+| 仍在使用自定义命令 | 对命令中的程序完整路径执行 `--version` | 修改原命令的程序路径，保留参数和环境变量。若无法保存或重启后失效，请[迁移到插件](INSTALL.md#迁移旧命令和环境变量) |
 
-检查使用本机工具链，按独立模块处理，不应用 go.work。原始 go.mod 和 go.sum 只读。系统临时目录须可写且位于模块目录之外，否则停止操作，不回退到模块内创建副本。文件未保存或缺少校验和时暂停检查。成功结果缓存 30 分钟。手动刷新仍受频率及失败退避限制。
+1. 点击右下角服务器名称，选择「停止语言服务器」。如果其他窗口也在使用该程序，先一并停止。
+2. **预览期间**在仓库根目录运行 `go install ./cmd/gomod-lsp`。**发布后**可打开命令面板，搜索并运行「安装或升级 gomod-lsp 到 Go 目录」。命令固定安装 0.1.1 到 [Go 安装目录](INSTALL.md#已安装但找不到程序)，会替换该位置的同名程序。准备回退时请先保留旧副本。
+3. 按上表切换并确认版本。路径改变后，Winc 可能再次询问是否为当前项目启用服务器。若仍显示「未启动」，点击右下角「启动语言服务器」。重开项目，悬停有更新的依赖名，确认能看到分组详情。插件查询只检查所选文件。自定义命令或多个程序并存时，请[核对实际运行路径](INSTALL.md#升级已有的服务器)。
 
-插件按完整文件名注册 `go.mod` 和 `go.sum`，不接管普通 `.go` 文件。打开 `go.sum` 时，Winc 会向同一个本地服务器同步文本和文档版本，仅用于冲突保护。该文件不提供版本检查、提示或代码操作。
+## 配置
 
-**完整升级仅在 Windows amd64 服务器配合本地修复版 Winc 0.3.798-p4.1 时启用。** 官方 0.3.601 和 0.3.798 在重开文件时复用文档版本，仍使用手动升级。其他未验收客户端同样禁用。见[实机验收与本地构建方法](docs/p4-validation.md)。
+打开 **设置 → 插件 → 已安装 → Go Module Assistant → 右侧「设置」**。上方「需要的程序」可以查看 `go` 和 `gomod-lsp` 是否已找到。旧路径失效时，通知可能只提供设置入口。请改选现有程序。需要重新安装时，恢复「自动」，再按[首次安装](#首次安装)准备服务器。
 
-## 安装
+四项偏好默认「沿用环境」。使用插件启动时，同名配置从高到低依次为 **Winc 用户配置中的 `lsp.servers.gomod-lsp.env`、插件明确选择的值、系统环境变量、下表默认值**。如果选择「关闭」后仍在自动检查或下载日志，请先[检查服务器环境变量](INSTALL.md#迁移旧命令和环境变量)。
 
-从 [v0.1.0 发布页](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.0) 下载 `lifei6671.go-mod-lsp-0.1.0.zip`、对应平台的服务器 ZIP 和 `SHA256SUMS`。服务器与 Winc 声明式插件分别安装。构建和测试需要 Go 1.26 或更高版本。运行时需要能处理目标项目的 Go 工具链。
+| 设置 | 默认值 | 使用方法 |
+| --- | --- | --- |
+| 语言服务器路径 | 自动 | 找不到程序时选择列表中的路径，或点「浏览…」选择 `gomod-lsp.exe`。macOS 和 Linux 选择 `gomod-lsp`。不用填参数 |
+| 打开或保存时检查更新 | 开 | 关闭后，在有依赖的 `go.mod` 第一行打开「快速修复」，选择「重新检查依赖版本」 |
+| 检查间接依赖 | 关 | 开启后也检查带 `// indirect` 的依赖 |
+| 更新提示方式 | 波浪线 | 可选「内联提示」或「波浪线和内联提示」。请同时开启「设置 → 语言服务器 → 内联提示」 |
+| 悬停时下载模块查看更新日志 | 开 | 首次悬停可能下载候选模块到 Go 缓存。关闭后仍能查看版本信息 |
 
-- 从源码安装服务器，在仓库根目录执行 `go install ./cmd/gomod-lsp`，将 `go env GOBIN` 指向的目录加入 Winc 的 PATH。未设置 GOBIN 时使用 GOPATH 首个目录下的 bin。运行 `gomod-lsp --version` 和 `go version` 确认。按下方步骤安装 `plugins/winc`。
-- 从本地 ZIP 安装，按[安装说明](INSTALL.md)校验 SHA-256、解压并配置 PATH。Windows、macOS 和 Linux 都有 amd64、arm64 构建。已实际运行的环境和限制见 [P5 验收报告](docs/p5-validation.md)。
-- 也可用 `go install github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.0` 安装指定版本的服务器，再通过 Winc「设置 → 插件 → 添加插件」选择插件 ZIP。
+这些设置适用于所有项目。修改后如果 Winc 再次询问，请为当前项目启用服务器。未生效时，点击右下角的服务器名称，选择「重新启动语言服务器」。在第一行通过「快速修复」切换的显示方式仅对当前服务器会话有效。
 
-## 本地验证与打包
+## 查看和修改版本
 
-只打包声明式插件，在仓库根目录执行以下命令。输出目录必须尚不存在。
+使用 0.1.1 服务器检查依赖或读取日志超过 300 毫秒时，右下角会显示[「正在处理…」](docs/evidence/installation/processing.jpg)。缓存命中时可能看不到提示。日志下载完成后若仍显示「加载中」，请在同一行的依赖名和版本号之间切换悬停。
 
-```sh
-go run ./scripts/dist -plugin-only -out dist/plugin
-```
+把鼠标停在版本号上约 300 毫秒。0.1.1 也支持悬停依赖名。第一行显示当前版本、目标版本和升级类型，下面显示 Go 报告的撤回或废弃信息、更新日志和时间。看不到浮层时，将光标放在版本号内，使用[悬停快捷键](#常用快捷键)。
 
-`dist/plugin` 中包含 `lifei6671.go-mod-lsp-0.1.0.zip` 和 `SHA256SUMS`。按 [Winc 插件规范 v1](https://github.com/DEEIX-AI/winc-registry/blob/main/docs/plugins/README.zh-CN.md)，本项目将 `plugin.json`、`README.md`、`README.zh-CN.md`、`LICENSE` 直接放在 ZIP 根目录。请单独安装 `gomod-lsp`。已安装 Winc CLI 时，可用 `winc plugin check plugins/winc` 检查源目录，也可以用 `winc plugin pack plugins/winc` 直接打包。
+![0.1.1 悬停间接依赖的版本号，查看次版本更新和更新日志](docs/evidence/installation/hover-0.1.1.jpg)
 
-完整测试和跨平台打包使用以下命令。
+[查看撤回信息](docs/evidence/installation/hover-path.jpg)　[查看内联提示](docs/evidence/installation/manual-check.jpg)
 
-```sh
-go mod download
-go mod verify
-gofmt -l cmd internal scripts
-go test -count=1 ./...
-go vet ./...
-go test -race -count=1 ./...
-go run ./scripts/dist
-```
+- **只改当前声明**，双击 `↑ v1.2.0`。这只替换编辑器里的版本号，可以撤销，不会同步更新 `go.sum`。
+- **让 Go 处理完整升级**，先保存文件，在该模块的目录执行 `go get 模块路径@目标版本`，检查 `go.mod` 和 `go.sum` 的差异并运行项目测试。官方 Winc 上不提供双文件自动升级。
 
-race 需要支持的平台和 C 编译器。三平台 [CI](.github/workflows/ci.yml) 固定 Go 1.27.5。打包脚本在新目录 `dist/p5` 生成六个服务器 ZIP、一个插件 ZIP 和 SHA256SUMS。再次构建请用 `-out` 选择新目录。预览构建不会创建 tag 或发布。版本历史见[变更记录](CHANGELOG.md)。
+## 常见问题
 
-## 在 Windows 试用
+**语言服务器页面显示「自定义」，需要自己填写吗？**
 
-在仓库根目录使用 Go 1.26 或更高版本和 PowerShell 7.4 以上版本。下面将两个示例复制到临时目录。测试窗口使用本地文件代理和独立模块缓存。请只在该窗口打开示例，代理为 alpha 的 example.com/lib 提供了升级所需的模块包。
+不用。看到 [Go Module 下方的「来自 Go Module Assistant」](docs/evidence/installation/language-server.jpg) 就说明插件已关联。以前手填过命令时，先[迁移旧配置](INSTALL.md#迁移旧命令和环境变量)再恢复默认。无需改 Go 的 `gopls`，也无需打开「启动所有项目的语言服务器」。
 
-```powershell
-go build -o dist/demo/gomod-lsp.exe ./cmd/gomod-lsp
-$demo = Join-Path $env:TEMP ("winc-demo-" + [guid]::NewGuid())
-Copy-Item testdata/modules/p3 $demo -Recurse
-$testEnv = @{
-    PATH = "$(Resolve-Path dist/demo);$env:PATH"
-    GOPROXY = ([uri](Resolve-Path testdata/proxy).Path).AbsoluteUri
-    GOMODCACHE = "$demo-cache"
-    GOENV = 'off'
-    GONOPROXY = 'none'
-    GONOSUMDB = 'example.com'
-    GOVCS = '*:off'
-}
-$exe = Join-Path (Split-Path (Get-Command winc.cmd).Source) '../winc.exe'
-Start-Process -FilePath $exe -ArgumentList "-n `"$demo`"" -Environment $testEnv
-```
+**错过了安装通知怎么办？**
 
-1. 在新窗口的「设置 → 插件 → 添加插件」中选择本地 `plugins/winc` 文件夹，或使用 `winc plugin pack plugins/winc` 生成的 ZIP。启用 Go Module Assistant，核对并批准启动 `gomod-lsp`。服务器需要单独构建。
-2. 确认状态栏显示 Go Module，开启语言服务器。打开 alpha/go.mod 和 beta/go.mod，悬停波浪线应分别显示 v1.2.0 和 v0.2.0，beta 包含样例更新日志。启用内联提示并在第一行切换为混合模式可同时看到箭头。保存后等待复查。
-3. 双击只修改编辑器中的声明。在已验证的本地修复版中，可改用下方的完整升级操作。使用官方客户端时，请先核对并保存 go.mod 和已有的 go.sum，再在对应目录自行执行 `go get 模块路径@目标版本`，检查差异并测试。
+Winc 在同一会话中通常只对同一项目的同一程序提醒一次。先打开 `go.sum` 也可能触发这条提醒。只想查看状态时，打开插件设置的「需要的程序」。**在 Winc 0.3.798 的「最近的提示」里点击带安装操作的「未找到 gomod-lsp」会直接执行安装命令**，无需再次确认。
 
-## 使用完整升级
+**有高亮，为什么没有波浪线？**
 
-1. 在同一窗口打开并保存同一模块的 go.sum 和 go.mod。有生效的 go.work、文件缺失或状态不明时不应用升级。
-2. 等待检查完成，在直接依赖行按 Alt+Enter，选择“升级 模块路径 至 版本（更新模块依赖）”。此操作会在临时副本上执行 go get，可能联网、更新模块缓存、调整间接依赖和格式。
-3. 核对两个缓冲区的差异，分别保存并运行项目测试。Winc 按文件撤销。若操作中断或结果不明，请先检查两个标签页和 Git 差异，避免重复应用。
+离线高亮不需要 Go。0.1.1 服务器找不到 Go 时，会在首次检查后给 `module` 标上警告。悬停依赖版本号可[查看完整提示](docs/evidence/installation/fresh-no-go.jpg)，也可以点击右下角的服务器名称，选择「查看问题」。请在终端运行 `go version`，确认 Winc 的 PATH 包含 Go 的程序目录，完全退出并重开 Winc。
 
-日常使用时将 `gomod-lsp` 和 Go 加入 Winc 的 PATH，用正常 Go 环境重新启动编辑器。参见[技术方案](docs/technical-design.md)、[实施进度](docs/progress.md)和 [P3 实测与限制](docs/p3-validation.md)。
+如果 Go 已可用，先保存文件，确认有可更新的直接依赖、自动检查已开启，且显示方式包含波浪线。若只有间接依赖有更新，请开启「检查间接依赖」。检查按单个模块进行，不应用 `go.work`。Go 可能访问代理、校验服务和版本库，并更新本地缓存。
+
+[版本记录](CHANGELOG.md) | [安装与排障](INSTALL.md) | [预览版验收与构建](docs/installation-validation.md) | [技术方案](docs/technical-design.md)
