@@ -1,6 +1,6 @@
 # P6 社区插件收录准备
 
-2026-12-19，v0.1.0 已被[官方索引](https://github.com/DEEIX-AI/winc-registry/blob/main/index.json)收录，状态为 `active`。[Winc Registry PR #10](https://github.com/DEEIX-AI/winc-registry/pull/10) 的提交和待审核过程保留在下文。0.1.1 仍是本地预览版。
+2026-12-19，v0.1.0 已被[官方索引](https://github.com/DEEIX-AI/winc-registry/blob/main/index.json)收录，状态为 `active`。[Winc Registry PR #10](https://github.com/DEEIX-AI/winc-registry/pull/10) 的提交和待审核过程保留在下文。
 
 ## 提交与官方 CI
 
