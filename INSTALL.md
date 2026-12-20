@@ -2,8 +2,8 @@
 
 先在 Winc 的「设置 → 模块」打开「插件」和「语言服务器」。在「设置 → 插件 → 已安装」查看 Go Module Assistant 的版本。
 
-- **已从市场安装 0.1.0**，可以[只升级服务器](#只升级服务器)或[保留市场版试用新版插件](#保留市场版试用新版插件)。正式版上架后，请通过市场更新。
-- **首次试用 0.1.1** 可[从仓库安装](#从仓库安装预览版)。如果已经解压服务器 ZIP，请在插件设置的[语言服务器路径](#已安装但找不到程序)中选择解压出的程序。
+- **已从市场安装 0.1.0**，可以[只升级服务器](#只升级服务器)或[保留市场版试用新版插件](#保留市场版试用新版插件)。市场显示 0.1.1 时请通过市场更新，核对新权限后重新启用。
+- **首次安装 0.1.1**，在「设置 → 插件 → 浏览」点击「获取列表」，搜索 `Go Module Assistant`，确认版本是 0.1.1 后安装并启用。也可下载[插件 ZIP](https://github.com/lifei6671/winc-gomod-lsp/releases/download/v0.1.1/lifei6671.go-mod-lsp-0.1.1.zip)，通过「添加插件 → 选择 ZIP 压缩包」安装。使用 Winc 0.3.798 或更新版本及 [Go 1.26 或更高版本](https://go.dev/dl/)，核对任意程序权限后开启插件，再[按提示安装服务器](#通过首次打开提示安装)。
 - **0.1.0 市场版**没有安装按钮。已经装过插件的用户只需安装语言服务器。
 
 ## 使用市场版 0.1.0
@@ -21,7 +21,7 @@ gomod-lsp --version
 
 ## 只升级服务器
 
-0.1.0 插件可以直接启动 0.1.1 服务器。停止所有窗口中的旧服务器，保留原文件和配置。若原来从 Go 安装目录启动，在 0.1.1 源码根目录运行 `go install ./cmd/gomod-lsp`。若原来使用独立程序，将新版服务器 ZIP 解压到新目录，把该目录放在 Winc 可见的 PATH 前面。确认 `gomod-lsp --version` 后完全退出并重开 Winc。如有仍在生效的自定义命令，须在原命令中修改程序路径，保留参数与环境变量。
+0.1.0 插件可以直接启动 0.1.1 服务器。停止所有窗口中的旧服务器，保留原文件和配置。若原来从 Go 安装目录启动，运行 `go install github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.1`。若原来使用独立程序，将新版服务器 ZIP 解压到新目录，把该目录放在 Winc 可见的 PATH 前面。确认 `gomod-lsp --version` 后完全退出并重开 Winc。如有仍在生效的自定义命令，须在原命令中修改程序路径，保留参数与环境变量。
 
 ## 保留市场版试用新版插件
 
@@ -37,7 +37,7 @@ gomod-lsp --version
 3. **恢复偏好。** 对照备份还原原有的服务器环境变量。如果旧命令无法保存，把需要保留的参数效果转成[环境变量](#环境变量)。例如旧命令用了 `-check-indirect`，将 `GOMOD_LSP_CHECK_INDIRECT` 设为字符串 `"true"`。原命令仍有效时，核对它指向的路径、参数和 `env`。
 4. 「设置 → 插件 → 已安装」中选中 **0.1.1 开发插件**，点击右侧「… → 移除」。确认提示写的是取消登记开发插件，保留 0.1.0 市场插件和开发目录。确认市场版已开启。完全退出并重新启动 Winc，打开 `go.mod`，按提示启用服务器，检查依赖和悬停详情。用 0.1.0 服务器时只在版本号上显示纯文本。
 
-## 从仓库安装预览版
+## 从源码安装
 
 使用 Winc 0.3.798 或更新版本。通过「设置 → 插件 → 添加插件 → 选择插件所在目录」选择仓库中的 `plugins/winc` 目录，核对显示的版本为 0.1.1。也可以在仓库根目录执行以下命令生成本地 ZIP。输出目录必须尚不存在。
 
@@ -47,7 +47,7 @@ go run ./scripts/dist -plugin-only -out dist/local-plugin
 
 选择「添加插件 → 选择 ZIP 压缩包」，打开 `dist/local-plugin/lifei6671.go-mod-lsp-0.1.1.zip`。仅在首次安装或原来使用 ZIP 时选择此方式。在「已安装」中启用新版插件。
 
-**当前预览版服务器尚未发布。** PATH 中已有 0.1.0 服务器时可以直接打开项目。首次安装或升级到新版时，在仓库根目录执行 `go install ./cmd/gomod-lsp`。升级前从状态栏停止正在运行的服务器。安装后如果 Winc 找不到程序，请[选择实际安装路径](#已安装但找不到程序)。
+PATH 中已有 0.1.0 服务器时可以直接打开项目。首次安装或升级到新版时，在仓库根目录执行 `go install ./cmd/gomod-lsp`。升级前从状态栏停止正在运行的服务器。安装后如果 Winc 找不到程序，请[选择实际安装路径](#已安装但找不到程序)。
 
 **需要自选路径时**，可以解压服务器压缩包并直接选择其中的程序。也可以从仓库根目录构建独立副本，不影响已安装的旧版。以下命令适用于 Windows，macOS 和 Linux 去掉文件名的 `.exe` 后缀。
 
@@ -60,7 +60,7 @@ go build -o dist/local-bin/gomod-lsp.exe ./cmd/gomod-lsp
 
 ### 通过首次打开提示安装
 
-Go 代理能下载 v0.1.1 后，可直接打开 `go.mod`，在未找到程序的通知中点击「安装」。Winc 后台运行 `go install github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.1`，无需开启终端模块。看到「已找到」后重开文件，或点击右下角「语言服务器 → 启动语言服务器」。
+启用 0.1.1 插件后，打开 `go.mod`，在未找到程序的通知中点击「安装」。Winc 后台运行 `go install github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.1`，无需开启终端模块。看到「已找到」后重开文件，或点击右下角「语言服务器 → 启动语言服务器」。
 
 先打开 `go.sum` 也可能触发同一条通知。错过提示可在插件设置的「需要的程序」点击「安装」。Winc 0.3.798 在「最近的提示」中点击这条安装通知也可能直接执行安装。
 
@@ -68,7 +68,7 @@ Go 代理能下载 v0.1.1 后，可直接打开 `go.mod`，在未找到程序的
 
 1. 在「设置 → 语言服务器 → Go Module」核对启动方式。显示「来自 Go Module Assistant」时，由插件管理。如果自定义命令仍生效，直接对命令中的程序运行 `--version`，升级后只替换原命令的程序路径，保留参数和环境变量。命令无法保存或想改由插件管理时，先[迁移旧命令和环境变量](#迁移旧命令和环境变量)。
 2. 由 0.1.1 插件管理时，在[命令面板](#常用快捷键)运行「查看插件选用的 gomod-lsp 版本」。它只查询插件选中的文件。若已达到目标版本或更高，无需安装。
-3. 在所有使用该程序的窗口停止服务器，备份 Go 目录中的同名文件。预览期间在仓库根目录运行 `go install ./cmd/gomod-lsp`。发布后可运行「安装或升级 gomod-lsp 到 Go 目录」。它固定安装 0.1.1，会覆盖这个位置的旧版，其他目录的副本和所选路径保持不变。
+3. 在所有使用该程序的窗口停止服务器，备份 Go 目录中的同名文件。在命令面板运行「安装或升级 gomod-lsp 到 Go 目录」。它固定安装 0.1.1，会覆盖这个位置的旧版，其他目录的副本和所选路径保持不变。
 4. 再查一次版本。即使 Winc 提示「已找到」，自选路径或 PATH 排在前面的程序仍可能是旧版。若仍显示 0.1.0，请按第 1 步的启动方式切换到[新安装的程序](#已安装但找不到程序)，确认版本后启动服务器。路径改变后可能需要再次为项目启用。
 
 Windows 下可在 PowerShell 核对实际启动的程序。打开多个项目时按进程号和路径区分，将示例路径替换成上一步查到的实际路径。
@@ -95,7 +95,7 @@ go env GOBIN GOPATH
 
 **0.1.1** 在「设置 → 插件 → 已安装 → Go Module Assistant → 设置 → 语言服务器路径」中选择程序。自动模式查找 PATH 中的 `gomod-lsp`。候选列表也会搜索 `PATH` 和用户主目录的 `go/bin`。自定义 GOBIN 没有出现在列表时用「浏览…」选择实际文件。
 
-**旧程序被移动或删除**时，通知可能只让你打开设置。直接改选现有程序即可。需要重新安装时，先切回「自动」，重新打开插件设置，在「需要的程序」里点「安装」。预览期间请使用上方的本地安装命令。
+**旧程序被移动或删除**时，通知可能只让你打开设置。直接改选现有程序即可。需要重新安装时，先切回「自动」，重新打开插件设置，在「需要的程序」里点「安装」。
 
 **0.1.0** 把程序目录加入 Winc 进程能看到的 PATH，完全退出 Winc 后重新启动。Windows 可在新开的 PowerShell 运行 `Get-Command gomod-lsp -All`，确认要用的程序排在最前面。Winc 0.3.798 上不建议依赖「自定义命令…」保存此路径。
 
@@ -154,15 +154,15 @@ macOS 的 IntelliJ 键位依次为 Option+Enter、Cmd+Shift+A、F1 或 Ctrl+J。
 
 ## 不方便编译时使用预编译程序
 
-市场版用户从 [服务器 v0.1.0 发布页](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.0) 下载对应平台的服务器 ZIP 和 `SHA256SUMS`。本地预览版用户使用配套的 0.1.1 构建和校验文件，把下方示例中的 `0.1.0` 换成 `0.1.1`。使用 `go env GOHOSTOS GOHOSTARCH` 查看平台，macOS 对应 darwin，常见 Intel 或 AMD 64 位机器对应 amd64，Apple 芯片对应 arm64。
+从 [v0.1.1 发布页](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.1) 下载对应平台的服务器 ZIP 和 `SHA256SUMS`。如需回退，从 [v0.1.0 发布页](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.0) 下载对应文件，把示例中的 `0.1.1` 换成 `0.1.0`。使用 `go env GOHOSTOS GOHOSTARCH` 查看平台，macOS 对应 darwin，常见 Intel 或 AMD 64 位机器对应 amd64，Apple 芯片对应 arm64。
 
 在下载目录核验 SHA-256。Windows PowerShell 示例使用 amd64。
 
 ```powershell
-$file = 'gomod-lsp-v0.1.0-windows-amd64.zip'
+$file = 'gomod-lsp-v0.1.1-windows-amd64.zip'
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file -ErrorAction Stop).Hash
 if ((Get-Content -LiteralPath SHA256SUMS -ErrorAction Stop) -notcontains "$hash  $file") { throw "校验失败 $file" }
-$bin = Join-Path $HOME 'gomod-lsp-0.1.0'
+$bin = Join-Path $HOME 'gomod-lsp-0.1.1'
 Expand-Archive -LiteralPath $file -DestinationPath $bin -ErrorAction Stop
 & (Join-Path $bin 'gomod-lsp.exe') --version
 ```
@@ -172,14 +172,14 @@ macOS 或 Linux 示例使用 Apple 芯片。其他平台请替换文件名。
 ```bash
 (
   set -eu
-  file=gomod-lsp-v0.1.0-darwin-arm64.zip
+  file=gomod-lsp-v0.1.1-darwin-arm64.zip
   if command -v sha256sum >/dev/null; then
     line=$(sha256sum "$file")
   else
     line=$(shasum -a 256 "$file")
   fi
   grep -Fxq "$line" SHA256SUMS || { echo "校验失败 $file" >&2; exit 1; }
-  bin="$HOME/gomod-lsp-0.1.0"
+  bin="$HOME/gomod-lsp-0.1.1"
   mkdir "$bin"
   unzip "$file" -d "$bin"
   chmod 755 "$bin/gomod-lsp"

@@ -4,11 +4,11 @@ Hover over a version in go.mod to see the available update, release date and cha
 
 ## First use
 
-**0.1.1 is an unpublished preview.** An existing 0.1.0 server will still work. To try the new server, stop it in the status bar and run `go install ./cmd/gomod-lsp` from the repository root, or select an extracted server binary. The Install button requires v0.1.1 on your Go proxy.
+The server is installed separately. You can keep using server 0.1.0. For a manual installation, run `go install github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.1` or extract the [server ZIP for your platform](https://github.com/lifei6671/winc-gomod-lsp/releases/tag/v0.1.1) and select its executable in plugin settings.
 
 1. Use Winc 0.3.798 or later. Install [Go 1.26 or later](https://go.dev/dl/) and restart Winc.
 2. In Settings → Modules, turn on Plugins and Language Servers. Enable Go Module Assistant. Winc requires permission to start arbitrary programs for a selectable server path. Check the plugin source and choose only a trusted gomod-lsp.
-3. Open **go.mod**. Auto looks for gomod-lsp on PATH. Once the version is published, click Install if Winc reports a missing server. Wait for Go to download and build it.
+3. Open **go.mod**. Auto looks for gomod-lsp on PATH. Click Install if Winc reports a missing server. Wait for Go to download and build it.
 4. If Winc still cannot find the server, select the installed executable in plugin settings. Reopen go.mod or choose Start Language Server at the bottom right. Enable the server for this project when prompted.
 
 Open Quick Fix on the first line of a valid, saved go.mod. Three display options confirm the server is connected. Run a check in a module with direct dependencies. If server 0.1.1 cannot find Go, it marks the module keyword with a warning. Check Winc’s PATH and restart Winc.
@@ -22,9 +22,9 @@ On macOS, IntelliJ uses Option+Enter, Cmd+Shift+A and F1 or Ctrl+J respectively.
 
 ## Upgrading from the 0.1.0 marketplace plugin
 
-Update through the marketplace when available. Replacing a marketplace plugin with a ZIP or a local installation clears its update source. To try the preview, keep the old executable and configuration and load the extracted folder as a development plugin. For hover and progress features alone, keep the 0.1.0 plugin and upgrade just the server.
+Update through the marketplace when available. Replacing a marketplace plugin with a ZIP or a local installation clears its update source. If only 0.1.0 is listed and you want to try 0.1.1, keep the old executable and configuration and load the extracted folder as a development plugin. For hover and progress features alone, keep the 0.1.0 plugin and upgrade just the server.
 
-Before reverting, stop the server. Plugin 0.1.0 ignores the new path and preferences. Put the desired executable's directory first on PATH, restore the original environment, and check `gomod-lsp --version`. To revert the server too, restore or reinstall the 0.1.0 executable. Remove only the development registration, check that the marketplace plugin is enabled, then quit and reopen Winc.
+Before removing a development plugin, stop the server. Plugin 0.1.0 ignores the new path and preferences. Put the desired executable's directory first on PATH, restore the original environment, and check `gomod-lsp --version`. To revert the server too, restore or reinstall the 0.1.0 executable. Remove only the development registration, check that the marketplace plugin is enabled, then quit and reopen Winc.
 
 ## Settings and updates
 
@@ -38,7 +38,7 @@ With the 0.1.1 server, checks and changelog downloads taking longer than 300 ms 
 
 If Go installed the server outside PATH, select it from the list or browse to it. Run `go env GOBIN GOPATH` to find the directory. Use GOBIN if set, otherwise use `bin` under the first GOPATH entry (usually `~/go/bin`).
 
-Once released, stop the old server and run “安装或升级 gomod-lsp 到 Go 目录” to install 0.1.1 into Go’s bin directory. Select the new executable and run “查看插件选用的 gomod-lsp 版本” before restarting. An active custom command takes priority. Update its executable path directly, keep its arguments and environment, and check that path with `--version`. Verify the running process after restarting. The plugin query only checks the plugin selection.
+Stop the old server and run “安装或升级 gomod-lsp 到 Go 目录” to install 0.1.1 into Go’s bin directory. Select the new executable and run “查看插件选用的 gomod-lsp 版本” before restarting. An active custom command takes priority. Update its executable path directly, keep its arguments and environment, and check that path with `--version`. Verify the running process after restarting. The plugin query only checks the plugin selection.
 
 Configure private module access before checking. Go may access the network and update its cache. Hovering can download a candidate module for release notes. Open go.sum files are synced for conflict detection only. Ordinary .go files are unaffected.
 
