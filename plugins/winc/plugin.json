@@ -3,7 +3,7 @@
   "type": "declarative",
   "id": "lifei6671.go-mod-lsp",
   "name": "Go Module Assistant",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "winc": ">=0.3.798",
   "license": "MIT",
   "description": "在 go.mod 中查看依赖更新。首次打开时可按提示安装语言服务器。",
@@ -43,7 +43,7 @@
         "command": "go",
         "args": [
           "install",
-          "github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.1"
+          "github.com/lifei6671/winc-gomod-lsp/cmd/gomod-lsp@v0.1.2"
         ],
         "shell": false,
         "in": "background",
