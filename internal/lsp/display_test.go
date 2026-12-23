@@ -204,7 +204,7 @@ func TestIndirectHoverAndSafety(t *testing.T) {
 	s := testproxy.Module(t, src, otherSum)
 	uri := fileURI(filepath.Join(s.ModuleRoot, "go.mod"))
 	sum := fileURI(filepath.Join(s.ModuleRoot, "go.sum"))
-	p := startConfigured(t, false, object{"clientInfo": object{"name": "Winc", "version": "0.3.798-p4.1"}, "rootUri": fileURI(s.ModuleRoot)})
+	p := startConfigured(t, false, object{"clientInfo": object{"name": "Winc", "version": "0.3.1030"}, "rootUri": fileURI(s.ModuleRoot)})
 	p.open(sum, otherSum)
 	p.open(uri, src)
 	m := p.diagnostics(uri, 1)
@@ -248,7 +248,11 @@ func TestDisplayRefreshFailure(t *testing.T) {
 	p := startConfigured(t, false, object{})
 	p.open(uri, s.Text())
 	p.diagnostics(uri, 1)
-	action := p.actions(uri, 4)[0]
+	actions := p.actions(uri, 4)
+	if len(actions) != 2 || !strings.Contains(string(actions[1].Command), refreshCommand) {
+		t.Fatal(actions)
+	}
+	action := actions[1]
 	testproxy.Write(t, s.ModuleRoot, "go.mod", s.Text()+"// external\n")
 	p.request("workspace/executeCommand", action.Command)
 	if msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message; !strings.Contains(msg, "刷新中") {

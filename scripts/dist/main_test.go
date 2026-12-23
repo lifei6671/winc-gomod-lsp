@@ -234,7 +234,7 @@ func TestNativeArchive(t *testing.T) {
 		t.Fatalf("version: %q %v", out, err)
 	}
 	t.Log(strings.TrimSpace(string(out)))
-	for _, v := range []string{"0.3.601", "0.3.798", "0.3.798-p4.1", "0.3.799"} {
+	for _, v := range []string{"0.3.601", "0.3.798", "0.3.798-p4.1", "0.3.799", "0.3.1030"} {
 		smoke(t, ctx, path, v, true, true)
 	}
 	smoke(t, ctx, path, "0.3.798-p4.1", false, true)
@@ -365,7 +365,7 @@ func smoke(t *testing.T, ctx context.Context, path, client string, apply, change
 	}
 	c := init.Result.Capabilities
 	commands := c.ExecuteCommandProvider.Commands
-	allow := runtime.GOOS == "windows" && runtime.GOARCH == "amd64" && apply && changes && client == "0.3.798-p4.1"
+	allow := apply && changes
 	if init.ID != 1 || init.Result.ServerInfo.Version != lsp.Version || !c.InlayHintProvider || !c.HoverProvider ||
 		!slices.Contains(commands, "gomod.refresh") || slices.Contains(commands, "gomod.upgradeDependency") != allow {
 		t.Fatalf("client %s, apply=%t changes=%t: %+v", client, apply, changes, init)

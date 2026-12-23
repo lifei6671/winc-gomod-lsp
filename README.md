@@ -103,7 +103,9 @@ Windows 常见位置是 `%USERPROFILE%\go\bin\gomod-lsp.exe`，macOS 和 Linux �
 [查看撤回信息](docs/evidence/installation/hover-path.jpg)　[查看内联提示](docs/evidence/installation/manual-check.jpg)
 
 - **只改当前声明**，双击 `↑ v1.2.0`。这只替换编辑器里的版本号，可以撤销，不会同步更新 `go.sum`。
-- **让 Go 处理完整升级**，先保存文件，在该模块的目录执行 `go get 模块路径@目标版本`，检查 `go.mod` 和 `go.sum` 的差异并运行项目测试。官方 Winc 上不提供双文件自动升级。
+- **同步升级直接依赖和校验和**，使用当前源码构建的服务器，在有更新的依赖行打开「快速修复」，选择「升级到 v1.2.0」等目标版本。「重新检查依赖版本」只刷新候选。服务器在临时副本上运行 `go get 模块路径@目标版本`，把结果交给 Winc。需要更新已有的 `go.sum` 时，Winc 会自动打开它。核对并保存修改后再运行项目测试。
+
+使用快速升级前请先保存模块文件。升级期间请勿关闭并重新打开它们，Winc 可能[复用文件版本号](docs/p4-sum-validation.md)，把旧编辑应用到新内容上。使用已发布的 0.1.1 服务器、模块缺少 `go.sum`、启用 `go.work` 或需要更新间接依赖时，可在模块目录手动运行 `go get 模块路径@目标版本`。
 
 ## 常见问题
 

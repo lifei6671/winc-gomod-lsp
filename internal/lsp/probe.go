@@ -77,8 +77,8 @@ func (s *server) sumFor(root string) *openDocument {
 	var sum *openDocument
 	for _, d := range s.docs {
 		if d.snapshot.IsSum && d.snapshot.ModuleRoot == root {
-			if sum != nil {
-				return nil // Multiple URI aliases cannot be edited unambiguously.
+			if sum != nil || d.snapshot.Version <= 0 {
+				return nil // Ambiguous or unsynchronized go.sum.
 			}
 			sum = d
 		}

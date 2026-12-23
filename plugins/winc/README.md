@@ -34,7 +34,9 @@ Back up the path, arguments and `env` from `lsp.commands.go-mod-deps` before res
 
 The prerelease setting (预发布版更新) follows each declared version by default. Dependencies already on a prerelease can receive newer prereleases or releases. Choose releases only or allow prereleases for all dependencies to override this behavior. The published 0.1.1 server does not support this setting.
 
-Values in Winc’s `lsp.servers.gomod-lsp.env` take precedence over explicit plugin choices. Plugin choices take precedence over inherited environment variables. With no overrides, opening or saving go.mod checks direct dependencies and marks updates with a wavy underline. Run a manual check from Quick Fix on line one. For inline updates, enable Winc inlay hints. Double-click an arrow to change just that version. Undo is supported. For a full upgrade, run `go get module@version` in the module directory and review the changes.
+Values in Winc’s `lsp.servers.gomod-lsp.env` take precedence over explicit plugin choices. Plugin choices take precedence over inherited environment variables. With no overrides, opening or saving go.mod checks direct dependencies and marks updates with a wavy underline. Run a manual check from Quick Fix on line one. For inline updates, enable Winc inlay hints. Double-click an arrow to change just that version. Undo is supported. If the upgrade action is unavailable, run `go get module@version` in the module directory and review the changes.
+
+With a server built from the current source, save your files and choose “升级到” (Upgrade to) from Quick Fix on a direct dependency. “重新检查依赖版本” only refreshes the list of updates. The server runs `go get` on temporary copies. Winc opens an existing go.sum if it needs changes. Avoid closing and reopening either file during the upgrade because Winc can reuse document versions and apply stale edits. Review and save the changes, then run your tests.
 
 With a matching development server, automatic checks refresh open go.mod files every 30 minutes by default. Choose 15 minutes, 30 minutes, 1 hour or 2 hours under 检查间隔. With automatic checks disabled, expiration only marks the result stale. While refreshing or after a failure, the last candidate and check time remain visible. Editing and upgrade actions resume after a successful check.
 
@@ -44,6 +46,6 @@ If Go installed the server outside PATH, select it from the list or browse to it
 
 Stop the old server and run “安装或升级 gomod-lsp 到 Go 目录” to install 0.1.1 into Go’s bin directory. Select the new executable and run “查看插件选用的 gomod-lsp 版本” before restarting. An active custom command takes priority. Update its executable path directly, keep its arguments and environment, and check that path with `--version`. Verify the running process after restarting. The plugin query only checks the plugin selection.
 
-Configure private module access before checking. Go may access the network and update its cache. Hovering can download a candidate module for release notes. Open go.sum files are synced for conflict detection only. Ordinary .go files are unaffected.
+Configure private module access before checking. Go may access the network and update its cache. Hovering can download a candidate module for release notes. Ordinary .go files are unaffected.
 
 [Manual installation and troubleshooting](https://github.com/lifei6671/winc-gomod-lsp/blob/master/INSTALL.md)

@@ -6,7 +6,6 @@ import (
 	"io"
 	"log"
 	"os"
-	"runtime"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -129,7 +128,6 @@ func (s *server) debug(format string, args ...any) {
 }
 
 type initializeParams struct {
-	ClientInfo       struct{ Name, Version string }
 	RootURI          string
 	WorkspaceFolders []struct{ URI string }
 	Capabilities     struct {
@@ -144,12 +142,6 @@ type initializeParams struct {
 			WorkspaceEdit struct{ DocumentChanges bool }
 		}
 	}
-}
-
-// Stock clients reuse document versions across close/open. Allow only the
-// specific build and architecture that passed the two-buffer tests.
-func verifiedClient(goos, arch, name, version string) bool {
-	return goos == "windows" && arch == "amd64" && name == "Winc" && version == "0.3.798-p4.1"
 }
 
 func (s *server) initialize(p initializeParams) object {
@@ -189,11 +181,8 @@ func (s *server) initialize(p initializeParams) object {
 	}
 	commands := []string{refreshCommand, displayCommand}
 	if s.apply {
-		commands = append(commands, probeCommand)
-		if verifiedClient(runtime.GOOS, runtime.GOARCH, p.ClientInfo.Name, p.ClientInfo.Version) {
-			s.upgrades = make(map[string]*upgrade)
-			commands = append(commands, upgradeCommand)
-		}
+		s.upgrades = make(map[string]*upgrade)
+		commands = append(commands, probeCommand, upgradeCommand)
 	}
 	result["codeActionProvider"] = true
 	result["executeCommandProvider"] = object{"commands": commands}
@@ -240,8 +229,12 @@ func (s *server) invalidate(ctx context.Context, c *jsonrpc2.Conn, uri string) {
 		if len(old.report.Results) != 0 || old.upgraded != "" {
 			s.queueRefresh(ctx, c)
 		}
+		s.drop(uri)
+		if old.snapshot.IsSum {
+			// Until a full sync or close, a lost snapshot is not an unopened file.
+			s.docs[uri] = &openDocument{snapshot: document.Snapshot{File: old.snapshot.File}}
+		}
 	}
-	s.drop(uri)
 }
 
 func (s *server) sync(ctx context.Context, c *jsonrpc2.Conn, method string, p params) {
@@ -295,6 +288,9 @@ func (s *server) sync(ctx context.Context, c *jsonrpc2.Conn, method string, p pa
 		}
 	}
 	s.invalidate(ctx, c, uri)
+	if file.IsSum && old == nil {
+		s.docs[uri] = &openDocument{snapshot: document.Snapshot{File: file}}
+	}
 	if td.Version == nil {
 		return
 	}
@@ -304,7 +300,7 @@ func (s *server) sync(ctx context.Context, c *jsonrpc2.Conn, method string, p pa
 		return
 	}
 	d := &openDocument{snapshot: snapshot, markdown: s.markdown, standalone: file.WorkFile != "" || file.WorkErr != nil, mode: s.mode, indirect: s.indirect}
-	// go.sum participates only in conflict detection. Never parse or query it.
+	// Sync go.sum for workspace edits without parsing it or querying dependencies.
 	if file.IsSum {
 		if method != "textDocument/didSave" || p.Text == nil || *p.Text == td.Text {
 			s.docs[uri] = d
