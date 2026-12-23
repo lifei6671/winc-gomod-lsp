@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,14 +13,18 @@ import (
 	"github.com/lifei6671/winc-gomod-lsp/internal/testproxy"
 )
 
-func TestVerifiedClient(t *testing.T) {
-	for _, osName := range []string{"windows", "darwin", "linux"} {
-		for _, arch := range []string{"amd64", "arm64"} {
-			for _, version := range []string{"", "0.3.601", "0.3.798", "0.3.798-p4.1", "0.3.798-p4.2"} {
-				want := osName == "windows" && arch == "amd64" && version == "0.3.798-p4.1"
-				if verifiedClient(osName, arch, "Winc", version) != want || verifiedClient(osName, arch, "Other", version) {
-					t.Errorf("unexpected upgrade permission on %s/%s, version %q", osName, arch, version)
-				}
+func TestUpgradeCapabilities(t *testing.T) {
+	for _, apply := range []bool{false, true} {
+		for _, changes := range []bool{false, true} {
+			var s server
+			var init initializeParams
+			init.Capabilities.Workspace.ApplyEdit = apply
+			init.Capabilities.Workspace.WorkspaceEdit.DocumentChanges = changes
+			caps := s.initialize(init)["capabilities"].(object)
+			commands := caps["executeCommandProvider"].(object)["commands"].([]string)
+			want := apply && changes
+			if slices.Contains(commands, upgradeCommand) != want || (s.upgrades != nil) != want || !slices.Contains(commands, refreshCommand) {
+				t.Errorf("applyEdit=%t documentChanges=%t commands=%v", apply, changes, commands)
 			}
 		}
 	}
@@ -28,22 +32,22 @@ func TestVerifiedClient(t *testing.T) {
 
 func upgradePeer(t *testing.T, wrap func(http.Handler) http.Handler) (*peer, string, string, string, json.RawMessage) {
 	t.Helper()
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-		t.Skip("verified Winc client requires windows/amd64")
-	}
 	t.Setenv("GOMOD_LSP_AUTO_CHECK", "true")
 	testproxy.Start(t, wrap)
 	t.Setenv("GOWORK", "auto")
 	s := testproxy.Module(t, testproxy.Text, testproxy.Sum)
 	dir := s.ModuleRoot
 	mod, sum := fileURI(filepath.Join(dir, "go.mod")), fileURI(filepath.Join(dir, "go.sum"))
-	p := startWithRoots(t, false, object{"clientInfo": object{"name": "Winc", "version": "0.3.798-p4.1"}, "rootUri": fileURI(dir)})
+	p := startWithRoots(t, false, object{"clientInfo": object{"name": "Winc", "version": "0.3.1030"}, "rootUri": fileURI(dir)})
 	p.open(mod, testproxy.Text)
 	p.expectStatus(mod, "可更新至 v1.2.0")
-	if len(p.actions(mod, 4)) != 1 {
-		t.Fatal("upgrade without sum")
+	closed := p.actions(mod, 4)
+	if len(closed) != 2 || !strings.Contains(string(closed[0].Command), upgradeCommand) {
+		t.Fatal("missing upgrade with closed go.sum", closed)
 	}
 	p.open(sum, testproxy.Sum)
+	p.request("workspace/executeCommand", closed[0].Command)
+	p.response(-32602)
 	actions := p.actions(mod, 4)
 	if len(actions) != 2 || !strings.Contains(string(actions[0].Command), upgradeCommand) || len(p.actions(mod, 2)) != 1 {
 		t.Fatalf("actions=%s", actions)
@@ -61,7 +65,7 @@ func (p *peer) upgradeResult(code int, want string) {
 }
 
 func TestUpgrade(t *testing.T) {
-	for _, mode := range []string{"ackFirst", "syncFirst", "reject", "partial", "closed", "cancel", "wrongText", "timeout"} {
+	for _, mode := range []string{"ackFirst", "syncFirst", "reject", "partial", "closed", "reopened", "cancel", "wrongText", "timeout"} {
 		t.Run(mode, func(t *testing.T) {
 			p, dir, mod, sum, command := upgradePeer(t, nil)
 			p.request("workspace/executeCommand", command)
@@ -105,6 +109,13 @@ func TestUpgrade(t *testing.T) {
 				p.upgradeResult(-32803, "核对")
 			case "closed":
 				p.send(object{"method": "textDocument/didClose", "params": query(sum)})
+				p.upgradeResult(-32803, "核对")
+			case "reopened":
+				p.send(object{"method": "textDocument/didClose", "params": query(sum)})
+				p.open(sum, testproxy.Sum)
+				p.change(sum, 2, newSum)
+				p.change(mod, 2, newMod)
+				p.send(ack)
 				p.upgradeResult(-32803, "核对")
 			case "cancel":
 				p.send(object{"method": "$/cancelRequest", "params": object{"id": 42}})
@@ -159,8 +170,12 @@ func TestUpgradeGuards(t *testing.T) {
 	old.open(mod, testproxy.Text)
 	old.open(sum, testproxy.Sum)
 	old.expectStatus(mod, "可更新")
-	if len(old.actions(mod, 4)) != 1 {
-		t.Fatal("old client")
+	if actions := old.actions(mod, 4); len(actions) != 2 || !strings.Contains(string(actions[0].Command), upgradeCommand) {
+		t.Fatal("version gate still active", actions)
+	}
+	old.send(object{"method": "textDocument/didSave", "params": object{"textDocument": object{"uri": sum}, "text": "mismatch"}})
+	if actions := old.actions(mod, 4); len(actions) != 1 || !strings.Contains(string(actions[0].Command), refreshCommand) {
+		t.Fatal("invalidated sum treated as unopened", actions)
 	}
 	old.request("workspace/executeCommand", cmd)
 	old.response(-32602)
@@ -274,12 +289,24 @@ func TestUpgradeUnchangedSum(t *testing.T) {
 	p.send(object{"id": m.ID, "result": object{"applied": true}})
 	p.upgradeResult(0, "保存")
 	p.stop()
+
+	// With those checksums already on disk, leave a closed go.sum closed.
+	closed := start(t, false)
+	closed.open(mod, testproxy.Text)
+	closed.expectStatus(mod, "可更新")
+	closed.request("workspace/executeCommand", closed.actions(mod, 4)[0].Command)
+	only := closed.read()
+	edits = only.Params.Edit.DocumentChanges
+	if only.Method != "workspace/applyEdit" || len(edits) != 1 || edits[0].TextDocument.URI != mod {
+		t.Fatal(only)
+	}
+	closed.change(mod, 2, edits[0].Edits[0].NewText)
+	closed.send(object{"id": only.ID, "result": object{"applied": true}})
+	closed.upgradeResult(0, "保存")
+	closed.stop()
 }
 
 func TestExpiredUpgradeCommand(t *testing.T) {
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-		t.Skip("verified Winc client requires windows/amd64")
-	}
 	displayEnv(t, "inline", "false")
 	t.Setenv("GOMOD_LSP_AUTO_CHECK", "false")
 	t.Setenv("GOMOD_LSP_CHANGELOG", "false")
@@ -287,7 +314,7 @@ func TestExpiredUpgradeCommand(t *testing.T) {
 	s := testproxy.Module(t, testproxy.Text, testproxy.Sum)
 	mod := fileURI(filepath.Join(s.ModuleRoot, "go.mod"))
 	sum := fileURI(filepath.Join(s.ModuleRoot, "go.sum"))
-	p := startClientInterval(t, true, object{"clientInfo": object{"name": "Winc", "version": "0.3.798-p4.1"}, "rootUri": fileURI(s.ModuleRoot)}, nil, time.Second)
+	p := startClientInterval(t, true, object{"clientInfo": object{"name": "Winc", "version": "0.3.1030"}, "rootUri": fileURI(s.ModuleRoot)}, nil, time.Second)
 	p.open(mod, s.Text())
 	p.open(sum, testproxy.Sum)
 	p.call("workspace/executeCommand", p.actions(mod, 4)[0].Command, nil)
@@ -303,4 +330,65 @@ func TestExpiredUpgradeCommand(t *testing.T) {
 	p.request("workspace/executeCommand", active[0].Command)
 	p.response(-32602)
 	p.stop()
+}
+
+func TestUpgradeUnopenedSum(t *testing.T) {
+	for _, mode := range []string{"apply", "dirty", "reject", "disk"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("GOMOD_LSP_AUTO_CHECK", "true")
+			t.Setenv("GOMOD_LSP_PRERELEASE", "auto")
+			testproxy.Start(t, nil)
+			const from, to = "v1.4.0-beta.14", "v1.4.0-beta.15"
+			src := strings.ReplaceAll(testproxy.Text, "v1.0.0", from)
+			checksums := strings.ReplaceAll(testproxy.Sum, "v1.0.0", from)
+			dir := testproxy.Module(t, src, checksums).ModuleRoot
+			mod, sum := fileURI(filepath.Join(dir, "go.mod")), fileURI(filepath.Join(dir, "go.sum"))
+			// Stock Winc does not send clientInfo.
+			p := startWithRoots(t, false, object{"rootUri": fileURI(dir)})
+			p.open(mod, src)
+			p.expectStatus(mod, "可更新至 "+to)
+			actions := p.actions(mod, 4)
+			if len(actions) != 2 || !strings.Contains(string(actions[0].Command), "升级到 "+to) ||
+				!strings.Contains(string(actions[1].Command), refreshCommand) {
+				t.Fatal(actions)
+			}
+			if mode == "disk" {
+				checksums += "\n"
+				testproxy.Write(t, dir, "go.sum", checksums)
+			}
+			p.request("workspace/executeCommand", actions[0].Command)
+			if mode == "disk" {
+				p.upgradeResult(-32803, "变化")
+			} else {
+				m := p.read()
+				ch := m.Params.Edit.DocumentChanges
+				if m.Method != "workspace/applyEdit" || len(ch) != 2 || ch[0].TextDocument.URI != mod ||
+					string(ch[0].TextDocument.Version) != "1" || ch[1].TextDocument.URI != sum ||
+					string(ch[1].TextDocument.Version) != "null" || len(ch[0].Edits) != 1 || len(ch[1].Edits) != 1 {
+					t.Fatal(m)
+				}
+				proposed := ch[1].Edits[0]
+				if proposed.Range != (span{End: position{Line: 1}}) || !strings.Contains(proposed.NewText, to+" h1:") ||
+					!strings.Contains(ch[0].Edits[0].NewText, to) {
+					t.Fatal(ch)
+				}
+				p.send(object{"id": m.ID, "result": object{"applied": mode != "reject"}})
+				switch mode {
+				case "apply":
+					p.change(mod, 2, ch[0].Edits[0].NewText)
+					p.open(sum, proposed.NewText)
+					p.upgradeResult(0, "保存")
+				case "dirty":
+					p.open(sum, "\n"+checksums)
+					p.upgradeResult(-32803, "核对")
+				case "reject":
+					p.upgradeResult(-32803, "拒绝")
+				}
+			}
+			p.stop()
+			if readFile(t, filepath.Join(dir, "go.mod")) != src || readFile(t, filepath.Join(dir, "go.sum")) != checksums {
+				t.Fatal("upgrade wrote original files")
+			}
+		})
+	}
 }

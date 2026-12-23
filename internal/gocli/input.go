@@ -41,6 +41,9 @@ type Input struct {
 	sum    []byte
 }
 
+// SumText is the same saved go.sum used for the isolated solver run.
+func (in Input) SumText() string { return string(in.sum) }
+
 func Prepare(s document.Snapshot) (Input, error) {
 	dir := s.ModuleRoot
 	if !filepath.IsAbs(dir) {
