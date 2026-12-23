@@ -39,7 +39,7 @@ func TestPlugin(t *testing.T) {
 		{`"shell": false`, `"shell": true`}, {"@" + version, "@latest"},
 		{`"command": "${setting:server}"`, `"command": "gomod-lsp"`}, {"--version", "--stdio"},
 		{`"install-server"`, `"missing"`}, {"${setting:server}", "another-server"},
-		{"GOMOD_LSP_PRERELEASE", "BAD"}, {"GOMOD_LSP_AUTO_CHECK", "PATH"}, {"GOMOD_LSP_CHECK_INDIRECT", "BAD"},
+		{"GOMOD_LSP_CHECK_INTERVAL", "BAD"}, {"GOMOD_LSP_PRERELEASE", "BAD"}, {"GOMOD_LSP_AUTO_CHECK", "PATH"}, {"GOMOD_LSP_CHECK_INDIRECT", "BAD"},
 		{`"install",`, `"run",`}, {"~/go/bin/", "~/other/"}, {"inherit", "true"}, {"nameChars", "lineComments"},
 		{`"args":["--stdio"]`, `"args":["--stdio","--auto-check=inherit"]`},
 		{`"auto": "gomod-lsp"`, `"auto": "~/unsupported"`},
@@ -89,14 +89,15 @@ func TestMarketServerCompatibility(t *testing.T) {
 	// v0.1.0 users already configure these through the process environment.
 	// No inherited value may be replaced by an empty or literal "inherit".
 	keys := map[string]string{
+		"interval":   "GOMOD_LSP_CHECK_INTERVAL",
 		"prerelease": "GOMOD_LSP_PRERELEASE",
 		"autoCheck":  "GOMOD_LSP_AUTO_CHECK", "indirect": "GOMOD_LSP_CHECK_INDIRECT",
 		"display": "GOMOD_LSP_DISPLAY_MODE", "changelog": "GOMOD_LSP_CHANGELOG",
 	}
-	seen := map[[5]string]bool{}
+	seen := map[[6]string]bool{}
 	for _, server := range manifest.Contributes.LanguageServers {
 		s := server.When.Settings
-		id := [5]string{s["autoCheck"], s["indirect"], s["display"], s["changelog"], s["prerelease"]}
+		id := [6]string{s["autoCheck"], s["indirect"], s["display"], s["changelog"], s["prerelease"], s["interval"]}
 		if seen[id] || server.Command != "${setting:server}" || !slices.Equal(server.Args, []string{"--stdio"}) {
 			t.Fatalf("duplicate or incompatible server command: %+v", server)
 		}
@@ -108,7 +109,7 @@ func TestMarketServerCompatibility(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 3*3*4*3*4 {
+	if len(seen) != 3*3*4*3*4*5 {
 		t.Fatalf("incomplete settings coverage: %d", len(seen))
 	}
 }

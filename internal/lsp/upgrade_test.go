@@ -275,3 +275,32 @@ func TestUpgradeUnchangedSum(t *testing.T) {
 	p.upgradeResult(0, "保存")
 	p.stop()
 }
+
+func TestExpiredUpgradeCommand(t *testing.T) {
+	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
+		t.Skip("verified Winc client requires windows/amd64")
+	}
+	displayEnv(t, "inline", "false")
+	t.Setenv("GOMOD_LSP_AUTO_CHECK", "false")
+	t.Setenv("GOMOD_LSP_CHANGELOG", "false")
+	testproxy.Start(t, nil)
+	s := testproxy.Module(t, testproxy.Text, testproxy.Sum)
+	mod := fileURI(filepath.Join(s.ModuleRoot, "go.mod"))
+	sum := fileURI(filepath.Join(s.ModuleRoot, "go.sum"))
+	p := startClientInterval(t, true, object{"clientInfo": object{"name": "Winc", "version": "0.3.798-p4.1"}, "rootUri": fileURI(s.ModuleRoot)}, nil, time.Second)
+	p.open(mod, s.Text())
+	p.open(sum, testproxy.Sum)
+	p.call("workspace/executeCommand", p.actions(mod, 4)[0].Command, nil)
+	p.refreshed()
+	active := p.actions(mod, 4)
+	if len(active) != 2 || !strings.Contains(string(active[0].Command), upgradeCommand) {
+		t.Fatal(active)
+	}
+	p.refreshed()
+	if actions := p.actions(mod, 4); len(actions) != 1 || strings.Contains(string(actions[0].Command), upgradeCommand) {
+		t.Fatal(actions)
+	}
+	p.request("workspace/executeCommand", active[0].Command)
+	p.response(-32602)
+	p.stop()
+}

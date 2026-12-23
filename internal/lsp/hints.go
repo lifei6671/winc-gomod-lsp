@@ -25,9 +25,12 @@ func (d *openDocument) matches(i int) bool {
 	return (!dep.Indirect || d.indirect) && dep.Path == r.Path && dep.Declared == r.Declared && r.State == update.Available && r.Candidate != ""
 }
 
+func (d *openDocument) hasReport() bool {
+	return d.parsed != nil && len(d.report.Results) == len(d.parsed.Require) && d.upgraded == ""
+}
+
 func (d *openDocument) fresh(now time.Time) bool {
-	return d.parsed != nil && !d.checking && d.report.Err == nil && now.Before(d.report.ExpiresAt) &&
-		len(d.report.Results) == len(d.parsed.Require) && d.upgraded == ""
+	return d.hasReport() && !d.checking && d.report.Err == nil && now.Before(d.report.ExpiresAt)
 }
 
 func (d *openDocument) hints(request span, now time.Time) []object {
@@ -46,7 +49,7 @@ func (d *openDocument) hints(request span, now time.Time) []object {
 		}
 	}
 	report := d.report
-	if d.mode == wave || !d.fresh(now) {
+	if d.mode == wave || !d.hasReport() {
 		return out
 	}
 	for i, dep := range d.parsed.Require {
@@ -56,7 +59,13 @@ func (d *openDocument) hints(request span, now time.Time) []object {
 		v := report.Results[i].Candidate
 		e := versionEdit(d.snapshot, dep, v)
 		if e != nil && request.Contains(e.Range.End) {
-			out = append(out, hint(e, v, d.description(i, now)))
+			if d.fresh(now) {
+				out = append(out, hint(e, v, d.description(i, now)))
+			} else {
+				// Keep the last result visible without handing the client an edit.
+				out = append(out, object{"position": e.Range.End, "paddingLeft": true,
+					"label": "↑ " + v + d.staleLabel(), "tooltip": d.description(i, now)})
+			}
 		}
 	}
 	return out

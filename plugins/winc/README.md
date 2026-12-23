@@ -36,6 +36,8 @@ The prerelease setting (预发布版更新) follows each declared version by def
 
 Values in Winc’s `lsp.servers.gomod-lsp.env` take precedence over explicit plugin choices. Plugin choices take precedence over inherited environment variables. With no overrides, opening or saving go.mod checks direct dependencies and marks updates with a wavy underline. Run a manual check from Quick Fix on line one. For inline updates, enable Winc inlay hints. Double-click an arrow to change just that version. Undo is supported. For a full upgrade, run `go get module@version` in the module directory and review the changes.
 
+With a matching development server, automatic checks refresh open go.mod files every 30 minutes by default. Choose 15 minutes, 30 minutes, 1 hour or 2 hours under 检查间隔. With automatic checks disabled, expiration only marks the result stale. While refreshing or after a failure, the last candidate and check time remain visible. Editing and upgrade actions resume after a successful check.
+
 With the 0.1.1 server, checks and changelog downloads taking longer than 300 ms show progress in the status bar. Hover over the server name to see the task. The indicator clears when work finishes.
 
 If Go installed the server outside PATH, select it from the list or browse to it. Run `go env GOBIN GOPATH` to find the directory. Use GOBIN if set, otherwise use `bin` under the first GOPATH entry (usually `~/go/bin`).

@@ -196,3 +196,155 @@ func TestCloseAndShutdownDuringQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestConfiguredInterval(t *testing.T) {
+	for value, want := range map[string]time.Duration{
+		"": 30 * time.Minute, "15m": 15 * time.Minute, "30m": 30 * time.Minute, "1h": time.Hour, "2h": 2 * time.Hour,
+		"1m": time.Minute, "24h": 24 * time.Hour, "0": 30 * time.Minute, "-1h": 30 * time.Minute, "59s": 30 * time.Minute,
+		"25h": 30 * time.Minute, "bad": 30 * time.Minute,
+	} {
+		t.Setenv("GOMOD_LSP_CHECK_INTERVAL", value)
+		if got := configuredInterval(); got != want {
+			t.Errorf("interval %q: %v, want %v", value, got, want)
+		}
+	}
+}
+
+func TestAutomaticExpiry(t *testing.T) {
+	for _, mode := range []string{"success", "failure", "close"} {
+		t.Run(mode, func(t *testing.T) {
+			displayEnv(t, "both", "false")
+			t.Setenv("GOMOD_LSP_CHANGELOG", "false")
+			t.Setenv("GOMOD_LSP_PRERELEASE", "all")
+			var refreshing atomic.Bool
+			started, release, cancelled := make(chan struct{}, 1), make(chan struct{}), make(chan struct{}, 1)
+			testproxy.Start(t, func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path != "/example.com/lib/@v/list" {
+						next.ServeHTTP(w, r)
+						return
+					}
+					if !refreshing.Load() {
+						w.Write([]byte("v1.0.0\nv1.2.0\nv1.3.0\n"))
+						return
+					}
+					select {
+					case started <- struct{}{}:
+					default:
+					}
+					select {
+					case <-release:
+						if mode == "failure" {
+							http.Error(w, "offline", http.StatusServiceUnavailable)
+							return
+						}
+						next.ServeHTTP(w, r)
+					case <-r.Context().Done():
+						select {
+						case cancelled <- struct{}{}:
+						default:
+						}
+					}
+				})
+			})
+			s := testproxy.Module(t, testproxy.Text, testproxy.Sum)
+			uri := fileURI(filepath.Join(s.ModuleRoot, "go.mod"))
+			p := startClientInterval(t, false, object{}, nil, 750*time.Millisecond)
+			p.open(uri, s.Text())
+			if msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message; msg != "可更新至 v1.2.0" {
+				t.Fatal(msg)
+			}
+			refreshing.Store(true)
+			if msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message; !strings.Contains(msg, "v1.2.0（刷新中）") {
+				t.Fatal(msg)
+			}
+			select {
+			case <-started:
+			case <-time.After(4 * time.Second):
+				t.Fatal("no background query")
+			}
+			all := span{End: position{Line: 6}}
+			h := p.hints(uri, all)
+			if len(h) != 1 || len(h[0].TextEdits) != 0 || !strings.Contains(h[0].Label, "刷新中") {
+				t.Fatal(h)
+			}
+			if mode == "close" {
+				p.send(object{"method": "textDocument/didClose", "params": query(uri)})
+				p.diagnostics(uri, 0)
+				select {
+				case <-cancelled:
+				case <-time.After(4 * time.Second):
+					t.Fatal("query not cancelled")
+				}
+				p.stop()
+				return
+			}
+			close(release)
+			msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message
+			h = p.hints(uri, all)
+			if mode == "failure" {
+				if !strings.Contains(msg, "v1.2.0（已过期）") || !strings.Contains(msg, "检查于") ||
+					len(h) != 1 || len(h[0].TextEdits) != 0 || !strings.Contains(h[0].Label, "已过期") {
+					t.Fatal(msg, h)
+				}
+				if got := p.status(uri); !strings.Contains(got, "上次检查") || !strings.Contains(got, "已过期") || !strings.Contains(got, "检查失败") {
+					t.Fatal(got)
+				}
+			} else if msg != "可更新至 v1.4.0-beta.15" || len(h) != 1 || len(h[0].TextEdits) != 1 || h[0].TextEdits[0].NewText != "v1.4.0-beta.15" {
+				t.Fatal(msg, h)
+			}
+			p.stop()
+		})
+	}
+}
+
+func TestManualOnlyExpiry(t *testing.T) {
+	displayEnv(t, "both", "false")
+	t.Setenv("GOMOD_LSP_AUTO_CHECK", "false")
+	t.Setenv("GOMOD_LSP_CHANGELOG", "false")
+	t.Setenv("GOMOD_LSP_PRERELEASE", "auto")
+	var requests atomic.Int32
+	var block atomic.Bool
+	release := make(chan struct{})
+	testproxy.Start(t, func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			if block.Load() {
+				select {
+				case <-release:
+				case <-r.Context().Done():
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
+	s := testproxy.Module(t, testproxy.Text, testproxy.Sum)
+	uri := fileURI(filepath.Join(s.ModuleRoot, "go.mod"))
+	p := startClientInterval(t, true, object{}, nil, 700*time.Millisecond)
+	p.open(uri, s.Text())
+	action := p.actions(uri, 4)[0]
+	p.call("workspace/executeCommand", action.Command, nil)
+	p.diagnostics(uri, 1)
+	p.refreshed()
+	n := requests.Load()
+	if msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message; !strings.Contains(msg, "已过期") {
+		t.Fatal(msg)
+	}
+	p.refreshed()
+	h := p.hints(uri, span{End: position{Line: 6}})
+	if n == 0 || requests.Load() != n || len(h) != 1 || len(h[0].TextEdits) != 0 || !strings.Contains(p.status(uri), "请重新检查") {
+		t.Fatal(requests.Load(), n, h)
+	}
+	block.Store(true)
+	p.request("workspace/executeCommand", action.Command)
+	p.diagnostics(uri, 1)
+	p.response(0)
+	p.refreshed()
+	close(release)
+	if msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message; msg != "可更新至 v1.2.0" || requests.Load() == n {
+		t.Fatal(msg)
+	}
+	p.refreshed()
+	p.stop()
+}

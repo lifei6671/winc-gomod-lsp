@@ -31,8 +31,7 @@ type upgrade struct {
 }
 
 func (s *server) upgradePair(d *openDocument) *openDocument {
-	if s.upgrades == nil || !d.queryable() || d.standalone || d.checking || d.report.Err != nil ||
-		!time.Now().Before(d.report.ExpiresAt) || len(d.report.Results) != len(d.parsed.Require) {
+	if s.upgrades == nil || !d.queryable() || d.standalone || !d.fresh(time.Now()) {
 		return nil
 	}
 	mod, key := d.snapshot, d.report.Key

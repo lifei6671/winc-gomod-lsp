@@ -72,7 +72,8 @@ func (d *openDocument) publish(ctx context.Context, c *jsonrpc2.Conn) {
 			return
 		}
 	}
-	if d.mode == inline || !d.fresh(time.Now()) {
+	now := time.Now()
+	if d.mode == inline || !d.hasReport() {
 		d.clearDiagnostics(ctx, c)
 		return
 	}
@@ -90,8 +91,12 @@ func (d *openDocument) publish(ctx context.Context, c *jsonrpc2.Conn) {
 		if err != nil {
 			continue
 		}
-		items = append(items, object{"range": r, "severity": 3, "source": "gomod-lsp",
-			"message": "可更新至 " + d.report.Results[i].Candidate})
+		version := d.report.Results[i].Candidate
+		message := "可更新至 " + version
+		if !d.fresh(now) {
+			message = "上次候选 " + version + d.staleLabel() + "，检查于 " + d.report.CheckedAt.Local().Format(time.DateTime)
+		}
+		items = append(items, object{"range": r, "severity": 3, "source": "gomod-lsp", "message": message})
 	}
 	d.publishDiagnostics(ctx, c, items)
 }

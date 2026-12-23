@@ -13,6 +13,7 @@ import (
 
 // Policy is fixed for the lifetime of a checker and its cache.
 type Policy struct {
+	Interval   time.Duration
 	Indirect   bool
 	Prerelease string
 }
