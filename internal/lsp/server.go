@@ -17,7 +17,7 @@ import (
 	"github.com/sourcegraph/jsonrpc2"
 )
 
-const Version = "0.1.1"
+const Version = "0.1.2"
 
 type object = map[string]any
 
