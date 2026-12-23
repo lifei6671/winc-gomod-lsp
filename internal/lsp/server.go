@@ -72,7 +72,10 @@ func Serve(in io.ReadCloser, out io.Writer, indirect bool) int {
 	defer cancel()
 	s := &server{
 		docs: make(map[string]*openDocument), trace: os.Getenv("GOMOD_LSP_TRACE") == "1",
-		dir: os.Getenv("GOMOD_LSP_P0_DIR"), checker: update.New(indirect),
+		dir: os.Getenv("GOMOD_LSP_P0_DIR"),
+		checker: update.New(update.Policy{
+			Indirect: indirect, Prerelease: os.Getenv("GOMOD_LSP_PRERELEASE"),
+		}),
 		mode: configuredMode(), indirect: indirect, changelog: os.Getenv("GOMOD_LSP_CHANGELOG") != "false",
 		auto: os.Getenv("GOMOD_LSP_AUTO_CHECK") != "false",
 	}

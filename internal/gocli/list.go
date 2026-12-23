@@ -13,6 +13,7 @@ import (
 
 	"github.com/lifei6671/winc-gomod-lsp/internal/modfile"
 	"golang.org/x/mod/module"
+	"golang.org/x/mod/semver"
 )
 
 type Module struct {
@@ -27,7 +28,7 @@ type Module struct {
 
 type Modules map[string]Module
 
-func List(ctx context.Context, in Input, f *modfile.File, indirect bool) (mods Modules, err error) {
+func List(ctx context.Context, in Input, f *modfile.File, indirect bool, allowPrerelease func(string) bool) (mods Modules, err error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -40,7 +41,7 @@ func List(ctx context.Context, in Input, f *modfile.File, indirect bool) (mods M
 		}
 	}
 	return withFiles(in, func(_ *os.Root, modpath string) (Modules, error) {
-		return list(ctx, in, f, modpath, indirect)
+		return list(ctx, in, f, modpath, indirect, allowPrerelease)
 	})
 }
 
@@ -113,7 +114,7 @@ func withFiles[T any](in Input, work func(*os.Root, string) (T, error)) (result 
 	return work(root, filepath.Join(dir, modCopy))
 }
 
-func list(ctx context.Context, in Input, f *modfile.File, modpath string, indirect bool) (Modules, error) {
+func list(ctx context.Context, in Input, f *modfile.File, modpath string, indirect bool, allowPrerelease func(string) bool) (Modules, error) {
 	// Named -u queries alone can succeed with missing go.sum entries.
 	// Resolve the graph first, without requesting updates for every module.
 	mods, err := run(ctx, in, modpath, "", []string{"all"})
@@ -124,6 +125,7 @@ func list(ctx context.Context, in Input, f *modfile.File, modpath string, indire
 		return nil, ErrIncomplete
 	}
 	var paths []string
+	preview := make(map[string]string)
 	for _, d := range f.Require {
 		m, ok := mods[d.Path]
 		if (d.Indirect && !indirect) || d.Path == f.Module || d.Path == "go" || d.Path == "toolchain" || f.Replaced(d.Path, d.Canonical) {
@@ -134,6 +136,9 @@ func list(ctx context.Context, in Input, f *modfile.File, modpath string, indire
 		}
 		if m.Replace == nil && module.Check(d.Path, m.Version) == nil {
 			paths = append(paths, d.Path)
+			if allowPrerelease != nil && allowPrerelease(d.Canonical) {
+				preview[d.Path] = semver.Major(d.Canonical)
+			}
 		}
 	}
 	if len(paths) == 0 {
@@ -143,7 +148,8 @@ func list(ctx context.Context, in Input, f *modfile.File, modpath string, indire
 	if err != nil {
 		return nil, err
 	}
-	// -u can silently omit Update on an offline proxy.
+	// -u can silently omit Update on an offline proxy. It also prefers
+	// releases over newer prereleases, so those need the full tag list.
 	var verify []string
 	for _, path := range paths {
 		m := updates[path]
@@ -151,31 +157,75 @@ func list(ctx context.Context, in Input, f *modfile.File, modpath string, indire
 			return nil, ErrIncomplete
 		}
 		mods[path] = m
-		if m.Update == nil && m.Replace == nil {
+		if (m.Update == nil || preview[path] != "") && m.Replace == nil {
 			verify = append(verify, path)
 		}
 	}
-	if len(verify) > 0 {
-		extra, e := run(ctx, in, modpath, "-versions", verify)
-		if e != nil {
-			return nil, e
+	if len(verify) == 0 {
+		return mods, nil
+	}
+	extra, err := run(ctx, in, modpath, "-versions", verify)
+	if err != nil {
+		return nil, err
+	}
+	var queries []string
+	chosen := make(map[string]string)
+	for _, path := range verify {
+		m := mods[path]
+		v := extra[path]
+		if v.Version != m.Version {
+			return nil, ErrIncomplete
 		}
-		for _, path := range verify {
-			m := mods[path]
-			v := extra[path]
-			if v.Version != m.Version {
-				return nil, ErrIncomplete
+		// Untagged modules can have a selected pseudo-version but no
+		// listed tags. Leave this module unknown without losing peers.
+		if len(v.Versions) == 0 && !module.IsPseudoVersion(m.Version) {
+			return nil, ErrIncomplete
+		}
+		m.Versions = v.Versions
+		mods[path] = m
+		if major := preview[path]; major != "" {
+			if next := newerPrerelease(f, m, major); next != "" {
+				queries = append(queries, path+"@"+next)
+				chosen[path] = next
 			}
-			// Untagged modules can have a selected pseudo-version but no
-			// listed tags. Leave this module unknown without losing peers.
-			if len(v.Versions) == 0 && !module.IsPseudoVersion(m.Version) {
-				return nil, ErrIncomplete
-			}
-			m.Versions = v.Versions
-			mods[path] = m
 		}
 	}
+	if len(queries) == 0 {
+		return mods, nil
+	}
+	// A list of tags alone doesn't supply publication time or confirm
+	// the exact target. Verify all additional candidates in one call.
+	targets, err := run(ctx, in, modpath, "-retracted", queries)
+	if err != nil {
+		return nil, err
+	}
+	for path, version := range chosen {
+		target := targets[path]
+		if target.Version != version {
+			return nil, ErrIncomplete
+		}
+		m := mods[path]
+		m.Update = &target
+		mods[path] = m
+	}
 	return mods, nil
+}
+
+func newerPrerelease(f *modfile.File, m Module, major string) string {
+	best := m.Version
+	if m.Update != nil && semver.Major(m.Update.Version) == major {
+		best = m.Update.Version
+	}
+	var next string
+	for _, v := range m.Versions {
+		if semver.Prerelease(v) == "" || semver.Major(v) != major || semver.Compare(v, best) <= 0 ||
+			module.IsPseudoVersion(v) || module.Check(m.Path, v) != nil || module.CanonicalVersion(v) != v ||
+			f.Excluded(m.Path, v) || f.Replaced(m.Path, v) {
+			continue
+		}
+		next, best = v, v
+	}
+	return next
 }
 
 // Limit diagnostics and module output even when a proxy misbehaves. Continue

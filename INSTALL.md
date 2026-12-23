@@ -101,7 +101,7 @@ go env GOBIN GOPATH
 
 ## 迁移旧命令和环境变量
 
-从未自定义过命令、只在系统中配置过环境变量时，保持插件四项偏好为「沿用环境」即可。修改系统环境变量后请完全退出并重开 Winc。
+从未自定义过命令、只在系统中配置过环境变量时，保持插件偏好为「沿用环境」即可。修改系统环境变量后请完全退出并重开 Winc。
 
 **先备份，再恢复默认。** Winc 0.3.798 实测可能无法保存 Go Module 的自定义命令，重启时也可能提示无法识别 `lsp.commands.go-mod-deps`。插件不会自动搬运旧配置。先备份原程序和 Winc 用户配置 `config.json`（Windows 常规安装在 `%APPDATA%\winc`，便携版在程序旁的 `data`）。只在本机保管含私有代理或凭据的备份。
 
@@ -111,6 +111,7 @@ go env GOBIN GOPATH
 | 旧环境变量 | 插件设置 | 迁移方式 |
 | --- | --- | --- |
 | `GOMOD_LSP_CHECK_INDIRECT` | 检查间接依赖 | 优先看参数。`-check-indirect`、`--check-indirect` 或带 `=true` 时开启，带 `=false` 时关闭。没有参数才看变量 |
+| `GOMOD_LSP_PRERELEASE` | 预发布版更新 | `auto` 跟随当前版本，`stable` 仅正式版，`all` 允许所有依赖升级到预发布版（需新版插件和服务器） |
 | `GOMOD_LSP_AUTO_CHECK` | 打开或保存时检查更新 | `false` 表示仅手动检查 |
 | `GOMOD_LSP_CHANGELOG` | 悬停时下载模块查看更新日志 | `false` 表示不下载日志 |
 | `GOMOD_LSP_DISPLAY_MODE` | 更新提示方式 | `wave`、`inline`、`both` 分别为波浪线、内联、两者同时显示 |
@@ -205,6 +206,7 @@ macOS 或 Linux 示例使用 Apple 芯片。其他平台请替换文件名。
 | 环境变量 | 默认值 | 可选值 |
 | --- | --- | --- |
 | `GOMOD_LSP_DISPLAY_MODE` | `wave` | `inline` 或 `both` |
+| `GOMOD_LSP_PRERELEASE` | `auto` | `stable` 仅提示正式版，`all` 也为正式版依赖检查预发布版。未设置或无效时跟随声明版本。已发布的 0.1.1 服务器不支持此项 |
 | `GOMOD_LSP_CHECK_INDIRECT` | `false` | `true` 检查间接依赖。命令行 `--check-indirect` 优先 |
 | `GOMOD_LSP_CHANGELOG` | `true` | `false` 关闭悬停下载 |
 | `GOMOD_LSP_AUTO_CHECK` | `true` | `false` 仅手动检查 |

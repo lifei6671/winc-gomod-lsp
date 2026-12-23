@@ -273,7 +273,12 @@ func (d *openDocument) summary(i int, now time.Time) string {
 const editReminder = "双击提示只改版本声明，不更新 go.sum。\n保存后可运行 go mod tidy 并测试项目。"
 
 func updateKind(r update.Result) string {
-	if r.Kind == "minor" {
+	switch r.Kind {
+	case "prerelease":
+		return "预发布版"
+	case "release":
+		return "正式版"
+	case "minor":
 		return "次版本"
 	}
 	return "补丁版本"

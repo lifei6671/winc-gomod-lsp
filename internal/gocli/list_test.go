@@ -14,6 +14,7 @@ import (
 	"github.com/lifei6671/winc-gomod-lsp/internal/document"
 	"github.com/lifei6671/winc-gomod-lsp/internal/modfile"
 	"github.com/lifei6671/winc-gomod-lsp/internal/testproxy"
+	"golang.org/x/mod/module"
 )
 
 func query(t *testing.T, ctx context.Context, s document.Snapshot) (Modules, error) {
@@ -26,7 +27,7 @@ func query(t *testing.T, ctx context.Context, s document.Snapshot) (Modules, err
 	if err != nil {
 		t.Fatal(err)
 	}
-	mods, err := List(ctx, in, f, false)
+	mods, err := List(ctx, in, f, false, nil)
 	after, e := Prepare(s)
 	if e != nil || after.Key != in.Key {
 		t.Fatal("module files changed", e)
@@ -73,6 +74,23 @@ func TestRealGo(t *testing.T) {
 	t.Setenv("GOPROXY", "off")
 	if _, err = query(t, t.Context(), latest); err == nil {
 		t.Fatal("cached module with offline proxy looked current")
+	}
+}
+
+func TestNewerPrerelease(t *testing.T) {
+	const path = "example.com/lib"
+	m := Module{Path: path, Version: "v1.0.0", Update: &Module{Version: "v1.1.0"},
+		Versions: []string{"v1.1.0-rc.1", "v1.2.0-beta.10", "v1.2.0-beta.9", "v1.2.0-rc.1", "v1.3.0-alpha", "v2.0.0-beta.1+incompatible", "v1.5.1-0.20240302123456-0123456789ab"}}
+	f := &modfile.File{
+		Exclude: []module.Version{{Path: path, Version: "v1.3.0-alpha"}},
+		Replace: []modfile.Replacement{{Old: module.Version{Path: path, Version: "v1.2.0-rc.1"}}},
+	}
+	if got := newerPrerelease(f, m, "v1"); got != "v1.2.0-beta.10" {
+		t.Fatal(got)
+	}
+	m.Update.Version = "v1.2.0"
+	if got := newerPrerelease(f, m, "v1"); got != "" {
+		t.Fatal(got)
 	}
 }
 
@@ -173,7 +191,7 @@ func TestCopiesOutsideModule(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := List(ctx, in, f, false)
+		_, err := List(ctx, in, f, false, nil)
 		done <- err
 	}()
 	select {

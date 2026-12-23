@@ -25,7 +25,7 @@ func TestPolicy(t *testing.T) {
 	} {
 		d := modfile.Dependency{Path: path, Declared: tc.declared, Canonical: tc.declared}
 		m := gocli.Module{Path: path, Version: tc.selected, Update: &gocli.Module{Path: path, Version: tc.next}, Retracted: []string{"old"}, Deprecated: "moved"}
-		r := candidate(&modfile.File{}, d, m, false)
+		r := candidate(&modfile.File{}, d, m, Policy{})
 		if r.State != tc.want || r.Selected != tc.selected || r.Deprecated != "moved" || len(r.Retracted) != 1 || (r.Candidate != "") != (tc.want == Available) {
 			t.Error(tc, r)
 		}
@@ -35,7 +35,7 @@ func TestPolicy(t *testing.T) {
 	m := gocli.Module{Path: path, Version: d.Canonical}
 	check := func(want State) {
 		t.Helper()
-		if r := candidate(f, d, m, false); r.State != want || r.Candidate != "" {
+		if r := candidate(f, d, m, Policy{}); r.State != want || r.Candidate != "" {
 			t.Fatal(want, r)
 		}
 	}
@@ -53,4 +53,43 @@ func TestPolicy(t *testing.T) {
 	check(Replaced)
 	d.Indirect = true
 	check(Filtered)
+}
+
+func TestPrereleasePolicy(t *testing.T) {
+	const path = "example.com/lib"
+	const beta = "v1.0.0-beta.14"
+	const pseudo = "v1.0.1-0.20240302123456-0123456789ab"
+	for _, tc := range []struct {
+		mode, current, next string
+		state               State
+		kind                string
+	}{
+		{"", beta, "v1.0.0-beta.15", Available, "prerelease"},
+		{"auto", "v1.0.0-beta.9", beta, Available, "prerelease"},
+		{"auto", beta, "v1.0.0-rc.1", Available, "prerelease"},
+		{"auto", beta, "v1.0.0", Available, "release"},
+		{"stable", beta, "v1.0.0-rc.1", Filtered, ""},
+		{"stable", beta, "v1.0.0", Available, "release"},
+		{"auto", "v1.0.0", "v1.1.0-beta.1", Filtered, ""},
+		{"invalid", "v1.0.0", "v1.1.0-beta.1", Filtered, ""},
+		{"all", "v1.0.0", "v1.1.0-beta.1", Available, "prerelease"},
+		{"auto", pseudo, "v1.1.0-beta.1", Filtered, ""},
+		{"all", beta, pseudo, Filtered, ""},
+		{"all", beta, "v2.0.0-rc.1+incompatible", Filtered, ""},
+		{"all", beta, "v1.0.0-beta.9", Unknown, ""},
+	} {
+		d := modfile.Dependency{Path: path, Declared: tc.current, Canonical: tc.current}
+		m := gocli.Module{Path: path, Version: tc.current, Update: &gocli.Module{Path: path, Version: tc.next}}
+		p := Policy{Prerelease: tc.mode}
+		got := candidate(&modfile.File{}, d, m, p)
+		if got.State != tc.state || got.Kind != tc.kind || (got.Candidate != "") != (tc.state == Available) {
+			t.Error(tc, got)
+		}
+		if tc.state == Available {
+			m.Update.Retracted = []string{"withdrawn"}
+			if got := candidate(&modfile.File{}, d, m, p); got.State != Filtered || got.Candidate != "" {
+				t.Error(tc, got)
+			}
+		}
+	}
 }

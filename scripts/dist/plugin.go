@@ -101,6 +101,9 @@ func checkManifest(data []byte) error {
 				}},
 				preference("autoCheck", "打开或保存时检查更新", "开启"),
 				preference("indirect", "检查间接依赖", "关闭"),
+				object{"key": "prerelease", "title": "预发布版更新", "type": "choice", "default": "inherit",
+					"options":      []any{"inherit", "auto", "stable", "all"},
+					"optionLabels": []any{"沿用环境（默认跟随当前版本）", "跟随当前版本", "仅正式版", "允许所有依赖升级到预发布版"}},
 				object{"key": "display", "title": "更新提示方式", "type": "choice", "default": "inherit",
 					"options": []any{"inherit", "wave", "inline", "both"}, "optionLabels": []any{"沿用环境（默认波浪线）", "波浪线", "内联提示", "波浪线和内联提示"}},
 				preference("changelog", "悬停时下载模块查看更新日志", "开启"),
@@ -121,25 +124,28 @@ func serverCommands() []any {
 	type object = map[string]any
 	toggles := []string{"inherit", "true", "false"}
 	var commands []any
-	for _, display := range []string{"inherit", "wave", "inline", "both"} {
-		for _, auto := range toggles {
-			for _, indirect := range toggles {
-				for _, notes := range toggles {
-					settings := object{"display": display, "autoCheck": auto, "indirect": indirect, "changelog": notes}
-					command := object{"language": "go-mod-deps", "command": "${setting:server}", "args": []any{"--stdio"}, "when": object{"settings": settings}}
-					env := object{}
-					for key, value := range map[string]string{
-						"GOMOD_LSP_AUTO_CHECK": auto, "GOMOD_LSP_CHECK_INDIRECT": indirect,
-						"GOMOD_LSP_DISPLAY_MODE": display, "GOMOD_LSP_CHANGELOG": notes,
-					} {
-						if value != "inherit" {
-							env[key] = value
+	for _, pre := range []string{"inherit", "auto", "stable", "all"} {
+		for _, display := range []string{"inherit", "wave", "inline", "both"} {
+			for _, auto := range toggles {
+				for _, indirect := range toggles {
+					for _, notes := range toggles {
+						settings := object{"display": display, "autoCheck": auto, "indirect": indirect, "changelog": notes, "prerelease": pre}
+						command := object{"language": "go-mod-deps", "command": "${setting:server}", "args": []any{"--stdio"}, "when": object{"settings": settings}}
+						env := object{}
+						for key, value := range map[string]string{
+							"GOMOD_LSP_AUTO_CHECK": auto, "GOMOD_LSP_CHECK_INDIRECT": indirect,
+							"GOMOD_LSP_PRERELEASE":   pre,
+							"GOMOD_LSP_DISPLAY_MODE": display, "GOMOD_LSP_CHANGELOG": notes,
+						} {
+							if value != "inherit" {
+								env[key] = value
+							}
 						}
+						if len(env) > 0 {
+							command["env"] = env
+						}
+						commands = append(commands, command)
 					}
-					if len(env) > 0 {
-						command["env"] = env
-					}
-					commands = append(commands, command)
 				}
 			}
 		}

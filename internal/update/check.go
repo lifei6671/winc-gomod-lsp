@@ -44,7 +44,7 @@ type flight struct {
 }
 
 type Checker struct {
-	indirect     bool // immutable for this cache's lifetime
+	policy       Policy
 	mu           sync.Mutex
 	active       map[string]*flight
 	cache        map[gocli.Key]entry
@@ -55,13 +55,13 @@ type Checker struct {
 	list         func(context.Context, gocli.Input, *modfile.File) (gocli.Modules, error)
 }
 
-func New(indirect bool) *Checker {
+func New(policy Policy) *Checker {
 	return &Checker{
 		active: make(map[string]*flight), cache: make(map[gocli.Key]entry),
 		slots: make(chan struct{}, 2), ttl: 30 * time.Minute, timeout: time.Minute,
-		now: time.Now, indirect: indirect,
+		now: time.Now, policy: policy,
 		list: func(ctx context.Context, in gocli.Input, f *modfile.File) (gocli.Modules, error) {
-			return gocli.List(ctx, in, f, indirect)
+			return gocli.List(ctx, in, f, policy.Indirect, policy.allowPrerelease)
 		},
 	}
 }
@@ -150,7 +150,7 @@ func (c *Checker) run(ctx context.Context, job *flight, s document.Snapshot, f *
 	}
 	var results []Result
 	if err == nil {
-		results = evaluate(f, mods, c.indirect)
+		results = evaluate(f, mods, c.policy)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

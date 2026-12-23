@@ -47,6 +47,35 @@ func TestValidatePlan(t *testing.T) {
 	}
 }
 
+func TestPrereleasePlan(t *testing.T) {
+	testproxy.Start(t, nil)
+	const old, next = "v1.4.0-beta.14", "v1.4.0-beta.15"
+	src := strings.ReplaceAll(testproxy.Text, "v1.0.0", old)
+	s := testproxy.Module(t, src, strings.ReplaceAll(testproxy.Sum, "v1.0.0", old))
+	f, err := modfile.Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := gocli.Prepare(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := New(Policy{})
+	defer c.Wait()
+	r := c.Check(t.Context(), s, f, false)
+	if r.Err != nil || len(r.Results) != 1 || r.Results[0].Candidate != next {
+		t.Fatal(r)
+	}
+	plan, err := c.Plan(t.Context(), in, f, r.Results[0])
+	if err != nil || !strings.Contains(plan.Mod, next) || !strings.Contains(plan.Sum, next+" h1:") {
+		t.Fatal(plan, err)
+	}
+	after, err := gocli.Prepare(s)
+	if err != nil || after.Key != in.Key {
+		t.Fatal("original changed", err)
+	}
+}
+
 func TestIsolatedGet(t *testing.T) {
 	testproxy.Start(t, nil)
 	const replace = `replace example.com/local => "../本地 依赖"`
@@ -62,7 +91,7 @@ func TestIsolatedGet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := New(false)
+	c := New(Policy{})
 	plan, err := c.Plan(t.Context(), in, f, upgradeResult)
 	if err != nil || !strings.Contains(plan.Mod, "v1.2.0") || !strings.Contains(plan.Mod, "保留注释 🧪") || !strings.Contains(plan.Sum, "v1.2.0 h1:") {
 		t.Fatalf("%+v %v", plan, err)

@@ -49,11 +49,53 @@ func TestMarkdownHoverTargets(t *testing.T) {
 	p.stop()
 }
 
+func TestPrereleaseSettings(t *testing.T) {
+	testproxy.Start(t, nil)
+	for _, tc := range []struct{ mode, current, want string }{
+		{"", "v1.4.0-beta.14", "v1.4.0-beta.15"},
+		{"stable", "v1.4.0-beta.14", ""},
+		{"auto", "v1.0.0", "v1.2.0"},
+		{"all", "v1.0.0", "v1.4.0-beta.15"},
+	} {
+		t.Run(tc.mode+"/"+tc.current, func(t *testing.T) {
+			displayEnv(t, "both", "false")
+			t.Setenv("GOMOD_LSP_PRERELEASE", tc.mode)
+			t.Setenv("GOMOD_LSP_CHANGELOG", "false")
+			text := strings.ReplaceAll(testproxy.Text, "v1.0.0", tc.current)
+			s := testproxy.Module(t, text, strings.ReplaceAll(testproxy.Sum, "v1.0.0", tc.current))
+			uri := fileURI(filepath.Join(s.ModuleRoot, "go.mod"))
+			p := startConfigured(t, true, object{})
+			p.open(uri, text)
+			if tc.want != "" {
+				if msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message; !strings.Contains(msg, tc.want) {
+					t.Fatal(msg)
+				}
+			}
+			p.refreshed()
+			hints := p.hints(uri, span{End: position{Line: 5}})
+			hover := p.hoverAt(uri, position{Line: 4, Character: 25})
+			if tc.want == "" {
+				if len(hints) != 0 || (!strings.Contains(hover, "未发现可用更新") && !strings.Contains(hover, "候选不符合更新策略")) {
+					t.Fatal(hints, hover)
+				}
+			} else {
+				if len(hints) != 1 || len(hints[0].TextEdits) != 1 || hints[0].TextEdits[0].NewText != tc.want || !strings.Contains(hover, tc.want) {
+					t.Fatal(hints, hover)
+				}
+				if strings.Contains(tc.want, "beta") && (!strings.Contains(hover, "预发布版") || strings.Contains(hover, "未提供")) {
+					t.Fatal(hover)
+				}
+			}
+			p.stop()
+		})
+	}
+}
+
 func TestMinorUpdateKeepsGoWarningsOnly(t *testing.T) {
-	d := openDocument{mode: wave, parsed: &modfile.File{Require: []modfile.Dependency{{Path: "example.com/lib", Declared: "v0.1.0"}}},
-		report: update.Report{Results: []update.Result{{State: update.Available, Candidate: "v0.2.0", Kind: "minor", Deprecated: "use another module"}}}}
+	d := openDocument{mode: wave, parsed: &modfile.File{Require: []modfile.Dependency{{Path: "golang.org/x/crypto", Declared: "v0.61.0", Indirect: true}}},
+		report: update.Report{Results: []update.Result{{State: update.Available, Candidate: "v0.62.0", Kind: "minor", Deprecated: "use another module"}}}}
 	card := d.updateCard(0)
-	if strings.Contains(card, "可能不兼容") || !strings.Contains(card, "次版本更新") || !strings.Contains(card, "Go 报告模块已废弃") {
+	if strings.Contains(card, "可能不兼容") || !strings.Contains(card, "间接依赖") || !strings.Contains(card, "次版本更新") || !strings.Contains(card, "Go 报告模块已废弃") {
 		t.Fatal(card)
 	}
 }
