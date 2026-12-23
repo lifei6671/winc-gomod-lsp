@@ -44,24 +44,29 @@ type flight struct {
 }
 
 type Checker struct {
-	indirect     bool // immutable for this cache's lifetime
-	mu           sync.Mutex
-	active       map[string]*flight
-	cache        map[gocli.Key]entry
-	slots        chan struct{}
-	workers      sync.WaitGroup
-	ttl, timeout time.Duration
-	now          func() time.Time
-	list         func(context.Context, gocli.Input, *modfile.File) (gocli.Modules, error)
+	policy  Policy
+	mu      sync.Mutex
+	active  map[string]*flight
+	cache   map[gocli.Key]entry
+	slots   chan struct{}
+	workers sync.WaitGroup
+	timeout time.Duration
+	now     func() time.Time
+	list    func(context.Context, gocli.Input, *modfile.File) (gocli.Modules, error)
 }
 
-func New(indirect bool) *Checker {
+const DefaultInterval = 30 * time.Minute
+
+func New(policy Policy) *Checker {
+	if policy.Interval <= 0 {
+		policy.Interval = DefaultInterval
+	}
 	return &Checker{
 		active: make(map[string]*flight), cache: make(map[gocli.Key]entry),
-		slots: make(chan struct{}, 2), ttl: 30 * time.Minute, timeout: time.Minute,
-		now: time.Now, indirect: indirect,
+		slots: make(chan struct{}, 2), timeout: time.Minute,
+		now: time.Now, policy: policy,
 		list: func(ctx context.Context, in gocli.Input, f *modfile.File) (gocli.Modules, error) {
-			return gocli.List(ctx, in, f, indirect)
+			return gocli.List(ctx, in, f, policy.Indirect, policy.allowPrerelease)
 		},
 	}
 }
@@ -150,7 +155,7 @@ func (c *Checker) run(ctx context.Context, job *flight, s document.Snapshot, f *
 	}
 	var results []Result
 	if err == nil {
-		results = evaluate(f, mods, c.indirect)
+		results = evaluate(f, mods, c.policy)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -165,7 +170,7 @@ func (c *Checker) run(ctx context.Context, job *flight, s document.Snapshot, f *
 	switch {
 	case err == nil:
 		next.report.CheckedAt = now
-		next.report.ExpiresAt = now.Add(c.ttl)
+		next.report.ExpiresAt = now.Add(c.policy.Interval)
 		next.report.Results = results
 	case retryable(err):
 		next.delay = min(5*time.Minute, max(30*time.Second, 2*prev.delay))

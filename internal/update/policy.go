@@ -11,6 +11,28 @@ import (
 	"golang.org/x/mod/semver"
 )
 
+// Policy is fixed for the lifetime of a checker and its cache.
+type Policy struct {
+	Interval   time.Duration
+	Indirect   bool
+	Prerelease string
+}
+
+func isPrerelease(v string) bool {
+	return semver.Prerelease(v) != "" && !module.IsPseudoVersion(v)
+}
+
+func (p Policy) allowPrerelease(declared string) bool {
+	switch p.Prerelease {
+	case "all":
+		return true
+	case "stable":
+		return false
+	default: // auto: only an explicitly declared prerelease opts in.
+		return isPrerelease(declared)
+	}
+}
+
 type State string
 
 const (
@@ -33,18 +55,18 @@ type Result struct {
 
 // Results are in declaration order. Never put offsets or document generations
 // in the cache: even matching declarations can be at different positions.
-func evaluate(f *modfile.File, mods gocli.Modules, indirect bool) []Result {
+func evaluate(f *modfile.File, mods gocli.Modules, policy Policy) []Result {
 	results := make([]Result, len(f.Require))
 	for i, d := range f.Require {
-		results[i] = candidate(f, d, mods[d.Path], indirect)
+		results[i] = candidate(f, d, mods[d.Path], policy)
 	}
 	return results
 }
 
-func candidate(f *modfile.File, d modfile.Dependency, m gocli.Module, indirect bool) Result {
+func candidate(f *modfile.File, d modfile.Dependency, m gocli.Module, policy Policy) Result {
 	r := Result{Path: d.Path, Declared: d.Declared, State: Unknown}
 	switch {
-	case (d.Indirect && !indirect) || d.Path == "go" || d.Path == "toolchain" || d.Path == f.Module || m.Main:
+	case (d.Indirect && !policy.Indirect) || d.Path == "go" || d.Path == "toolchain" || d.Path == f.Module || m.Main:
 		r.State = Filtered
 		return r
 	case f.Replaced(d.Path, d.Canonical) || m.Replace != nil || f.Replaced(d.Path, m.Version):
@@ -77,12 +99,19 @@ func candidate(f *modfile.File, d modfile.Dependency, m gocli.Module, indirect b
 		r.State = Excluded
 	case f.Replaced(d.Path, v) || u.Replace != nil:
 		r.State = Replaced
-	case len(u.Retracted) > 0 || module.IsPseudoVersion(v) || semver.Prerelease(v) != "" || semver.Major(v) != semver.Major(d.Canonical):
+	case len(u.Retracted) > 0 || module.IsPseudoVersion(v) || semver.Major(v) != semver.Major(d.Canonical):
+		r.State = Filtered
+	case semver.Prerelease(v) != "" && !policy.allowPrerelease(d.Canonical):
 		r.State = Filtered
 	default:
 		r.State, r.Candidate, r.Kind = Available, v, "patch"
 		r.Published = u.Time
-		if semver.MajorMinor(v) != semver.MajorMinor(d.Canonical) {
+		switch {
+		case semver.Prerelease(v) != "":
+			r.Kind = "prerelease"
+		case isPrerelease(d.Canonical):
+			r.Kind = "release"
+		case semver.MajorMinor(v) != semver.MajorMinor(d.Canonical):
 			r.Kind = "minor"
 		}
 	}

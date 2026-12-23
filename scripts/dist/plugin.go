@@ -99,8 +99,14 @@ func checkManifest(data []byte) error {
 					"path":  object{"windows": []any{"gomod-lsp.exe"}, "default": []any{"gomod-lsp"}},
 					"files": object{"windows": []any{"~/go/bin/gomod-lsp.exe"}, "default": []any{"~/go/bin/gomod-lsp"}},
 				}},
-				preference("autoCheck", "打开或保存时检查更新", "开启"),
+				preference("autoCheck", "自动检查更新", "开启"),
+				object{"key": "interval", "title": "检查间隔", "type": "choice", "default": "inherit",
+					"options":      []any{"inherit", "15m", "30m", "1h", "2h"},
+					"optionLabels": []any{"沿用环境（默认 30 分钟）", "15 分钟", "30 分钟", "1 小时", "2 小时"}},
 				preference("indirect", "检查间接依赖", "关闭"),
+				object{"key": "prerelease", "title": "预发布版更新", "type": "choice", "default": "inherit",
+					"options":      []any{"inherit", "auto", "stable", "all"},
+					"optionLabels": []any{"沿用环境（默认跟随当前版本）", "跟随当前版本", "仅正式版", "允许所有依赖升级到预发布版"}},
 				object{"key": "display", "title": "更新提示方式", "type": "choice", "default": "inherit",
 					"options": []any{"inherit", "wave", "inline", "both"}, "optionLabels": []any{"沿用环境（默认波浪线）", "波浪线", "内联提示", "波浪线和内联提示"}},
 				preference("changelog", "悬停时下载模块查看更新日志", "开启"),
@@ -120,30 +126,42 @@ func checkManifest(data []byte) error {
 func serverCommands() []any {
 	type object = map[string]any
 	toggles := []string{"inherit", "true", "false"}
+	settings := []struct {
+		key, env string
+		values   []string
+	}{
+		{"interval", "GOMOD_LSP_CHECK_INTERVAL", []string{"inherit", "15m", "30m", "1h", "2h"}},
+		{"prerelease", "GOMOD_LSP_PRERELEASE", []string{"inherit", "auto", "stable", "all"}},
+		{"display", "GOMOD_LSP_DISPLAY_MODE", []string{"inherit", "wave", "inline", "both"}},
+		{"autoCheck", "GOMOD_LSP_AUTO_CHECK", toggles},
+		{"indirect", "GOMOD_LSP_CHECK_INDIRECT", toggles},
+		{"changelog", "GOMOD_LSP_CHANGELOG", toggles},
+	}
 	var commands []any
-	for _, display := range []string{"inherit", "wave", "inline", "both"} {
-		for _, auto := range toggles {
-			for _, indirect := range toggles {
-				for _, notes := range toggles {
-					settings := object{"display": display, "autoCheck": auto, "indirect": indirect, "changelog": notes}
-					command := object{"language": "go-mod-deps", "command": "${setting:server}", "args": []any{"--stdio"}, "when": object{"settings": settings}}
-					env := object{}
-					for key, value := range map[string]string{
-						"GOMOD_LSP_AUTO_CHECK": auto, "GOMOD_LSP_CHECK_INDIRECT": indirect,
-						"GOMOD_LSP_DISPLAY_MODE": display, "GOMOD_LSP_CHANGELOG": notes,
-					} {
-						if value != "inherit" {
-							env[key] = value
-						}
-					}
-					if len(env) > 0 {
-						command["env"] = env
-					}
-					commands = append(commands, command)
-				}
+	var expand func(int)
+	values := make([]string, len(settings))
+	expand = func(i int) {
+		if i < len(settings) {
+			for _, value := range settings[i].values {
+				values[i] = value
+				expand(i + 1)
+			}
+			return
+		}
+		when, env := object{}, object{}
+		for j, setting := range settings {
+			when[setting.key] = values[j]
+			if values[j] != "inherit" {
+				env[setting.env] = values[j]
 			}
 		}
+		command := object{"language": "go-mod-deps", "command": "${setting:server}", "args": []any{"--stdio"}, "when": object{"settings": when}}
+		if len(env) > 0 {
+			command["env"] = env
+		}
+		commands = append(commands, command)
 	}
+	expand(0)
 	return commands
 }
 

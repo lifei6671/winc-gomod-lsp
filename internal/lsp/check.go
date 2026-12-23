@@ -46,13 +46,11 @@ func (s *server) refreshDocument(ctx context.Context, c *jsonrpc2.Conn, t target
 // schedule is called with the session lock held. Only publish a result to the
 // exact open document that requested it, including after a retry.
 func (s *server) schedule(session context.Context, c *jsonrpc2.Conn, d *openDocument, debounce, force bool) {
-	d.clearDiagnostics(session, c)
 	d.cancelHover()
 	d.notes = nil
 	if d.timer != nil {
 		d.timer.Stop()
 		d.timer = nil
-		s.queueRefresh(session, c)
 	}
 	if d.cancel != nil {
 		d.cancel()
@@ -60,6 +58,10 @@ func (s *server) schedule(session context.Context, c *jsonrpc2.Conn, d *openDocu
 	ctx, cancel := context.WithCancel(session)
 	d.cancel = cancel
 	d.checking = true
+	if len(d.report.Results) != 0 {
+		d.publish(session, c)
+		s.queueRefresh(session, c)
+	}
 	s.workers.Add(1)
 	go func() {
 		defer s.workers.Done()
@@ -87,6 +89,11 @@ func (s *server) schedule(session context.Context, c *jsonrpc2.Conn, d *openDocu
 				s.debug("check cancelled generation=%d", d.snapshot.Generation)
 				return
 			}
+			// The document can outlive its cache entry. Retain its last successful
+			// result only for the same verified files, toolchain and environment.
+			if r.Err != nil && r.Err != gocli.ErrDirty && r.Key.Root != "" && r.Key == d.report.Key && len(r.Results) == 0 {
+				r.Results, r.CheckedAt, r.ExpiresAt = d.report.Results, d.report.CheckedAt, d.report.ExpiresAt
+			}
 			d.report = r
 			d.standalone = file.WorkFile != "" || file.WorkErr != nil
 			d.checking = false
@@ -95,21 +102,14 @@ func (s *server) schedule(session context.Context, c *jsonrpc2.Conn, d *openDocu
 				_ = c.Notify(session, "window/showMessage", object{"type": 2, "message": missingGoMessage})
 			}
 			d.publish(session, c)
-			if r.Err == nil && len(r.Results) != 0 {
-				d.timer = time.AfterFunc(time.Until(r.ExpiresAt), func() {
-					s.mu.Lock()
-					defer s.mu.Unlock()
-					if !s.shutdown && s.docs[d.snapshot.URI] == d && d.report.ExpiresAt == r.ExpiresAt {
-						d.clearDiagnostics(session, c)
-						d.cancelHover()
-						s.queueRefresh(session, c)
-					}
-				})
+			retry := s.auto && attempt < 5 && !r.RetryAt.IsZero()
+			if !retry && len(r.Results) != 0 {
+				s.scheduleExpiry(session, c, d)
 			}
 			s.debug("check generation=%d hit=%t count=%d error=%v elapsed=%s", d.snapshot.Generation, r.Hit, len(r.Results), r.Err, time.Since(started))
 			s.queueRefresh(session, c)
 			s.mu.Unlock()
-			if attempt >= 5 || r.RetryAt.IsZero() || !waitFor(ctx, time.Until(r.RetryAt)) {
+			if !retry || !waitFor(ctx, time.Until(r.RetryAt)) {
 				return
 			}
 			s.mu.Lock()
@@ -118,9 +118,51 @@ func (s *server) schedule(session context.Context, c *jsonrpc2.Conn, d *openDocu
 				return
 			}
 			d.checking = true
+			if len(d.report.Results) != 0 {
+				d.publish(session, c)
+				s.queueRefresh(session, c)
+			}
 			s.mu.Unlock()
 		}
 	}()
+}
+
+// Called with s.mu held. An already-fired timer can still be waiting for
+// the lock when a manual refresh, document replacement or shutdown wins.
+func (s *server) scheduleExpiry(session context.Context, c *jsonrpc2.Conn, d *openDocument) {
+	delay := time.Until(d.report.ExpiresAt)
+	if d.report.Err != nil {
+		if !s.auto {
+			return
+		}
+		// Resume the regular cadence after a failed cycle, never immediately
+		// re-arm an already expired result or bypass the proxy backoff.
+		delay = max(d.report.ExpiresAt.Sub(d.report.CheckedAt), time.Until(d.report.RetryAt))
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(delay, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.shutdown || s.docs[d.snapshot.URI] != d || d.timer != timer {
+			return
+		}
+		d.timer = nil
+		if s.auto {
+			s.schedule(session, c, d, false, false)
+			return
+		}
+		d.cancelHover()
+		d.publish(session, c)
+		s.queueRefresh(session, c)
+	})
+	d.timer = timer
+}
+
+func (d *openDocument) staleLabel() string {
+	if d.checking {
+		return "（刷新中）"
+	}
+	return "（已过期）"
 }
 
 func waitFor(ctx context.Context, d time.Duration) bool {
@@ -273,7 +315,12 @@ func (d *openDocument) summary(i int, now time.Time) string {
 const editReminder = "双击提示只改版本声明，不更新 go.sum。\n保存后可运行 go mod tidy 并测试项目。"
 
 func updateKind(r update.Result) string {
-	if r.Kind == "minor" {
+	switch r.Kind {
+	case "prerelease":
+		return "预发布版"
+	case "release":
+		return "正式版"
+	case "minor":
 		return "次版本"
 	}
 	return "补丁版本"

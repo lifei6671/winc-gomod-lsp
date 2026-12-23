@@ -152,12 +152,20 @@ func TestHintGuards(t *testing.T) {
 			t.Fatalf("unsafe edit %+v", got)
 		}
 	}
-	none(d.report.ExpiresAt)
+	readOnly := func(at time.Time, label string) {
+		t.Helper()
+		got := d.hints(all, at)
+		if len(got) != 1 || got[0]["textEdits"] != nil || got[0]["label"] != "↑ v1.0.2（"+label+"）" ||
+			!strings.Contains(got[0]["tooltip"].(string), "上次检查") || strings.Contains(got[0]["tooltip"].(string), "双击") {
+			t.Fatalf("expected read-only candidate, got %+v", got)
+		}
+	}
+	readOnly(d.report.ExpiresAt, "已过期")
 	d.checking = true
-	none(now)
+	readOnly(now, "刷新中")
 	d.checking = false
 	d.report.Err = gocli.ErrProxy
-	none(now)
+	readOnly(now, "已过期")
 	d.report.Err = nil
 	for _, state := range []update.State{update.Unknown, update.Current, update.Replaced, update.Excluded, update.Filtered} {
 		d.report.Results[0].State = state

@@ -101,7 +101,7 @@ go env GOBIN GOPATH
 
 ## 迁移旧命令和环境变量
 
-从未自定义过命令、只在系统中配置过环境变量时，保持插件四项偏好为「沿用环境」即可。修改系统环境变量后请完全退出并重开 Winc。
+从未自定义过命令、只在系统中配置过环境变量时，保持插件偏好为「沿用环境」即可。修改系统环境变量后请完全退出并重开 Winc。
 
 **先备份，再恢复默认。** Winc 0.3.798 实测可能无法保存 Go Module 的自定义命令，重启时也可能提示无法识别 `lsp.commands.go-mod-deps`。插件不会自动搬运旧配置。先备份原程序和 Winc 用户配置 `config.json`（Windows 常规安装在 `%APPDATA%\winc`，便携版在程序旁的 `data`）。只在本机保管含私有代理或凭据的备份。
 
@@ -111,7 +111,9 @@ go env GOBIN GOPATH
 | 旧环境变量 | 插件设置 | 迁移方式 |
 | --- | --- | --- |
 | `GOMOD_LSP_CHECK_INDIRECT` | 检查间接依赖 | 优先看参数。`-check-indirect`、`--check-indirect` 或带 `=true` 时开启，带 `=false` 时关闭。没有参数才看变量 |
-| `GOMOD_LSP_AUTO_CHECK` | 打开或保存时检查更新 | `false` 表示仅手动检查 |
+| `GOMOD_LSP_PRERELEASE` | 预发布版更新 | `auto` 跟随当前版本，`stable` 仅正式版，`all` 允许所有依赖升级到预发布版（需新版插件和服务器） |
+| `GOMOD_LSP_AUTO_CHECK` | 自动检查更新 | `false` 表示仅手动检查 |
+| `GOMOD_LSP_CHECK_INTERVAL` | 检查间隔 | 可选 `15m`、`30m`、`1h` 或 `2h`。自定义时选择「沿用环境」 |
 | `GOMOD_LSP_CHANGELOG` | 悬停时下载模块查看更新日志 | `false` 表示不下载日志 |
 | `GOMOD_LSP_DISPLAY_MODE` | 更新提示方式 | `wave`、`inline`、`both` 分别为波浪线、内联、两者同时显示 |
 
@@ -194,7 +196,7 @@ macOS 或 Linux 示例使用 Apple 芯片。其他平台请替换文件名。
 - **安装命令失败**。确认「需要的程序」里的 `go` 已找到。终端运行上文的固定版本安装命令可以看到 Go 返回的具体错误。若下载失败，检查网络和 `go env GOPROXY`。不要把密钥或包含密码的代理地址发到公开问题中。
 - **状态栏显示 Plain Text**。确认文件名正好是 `go.mod`、两个模块都已开启且插件已启用。重开该文件。插件也会同步 `go.sum` 以检测编辑冲突，但只在 `go.mod` 上检查版本。
 - **状态栏显示未启用或未找到**。点右下角的服务器名称，为当前项目启用或启动服务器。重新安装后请选「重新启动语言服务器」。如果程序被占用，先停止服务器再安装。
-- **没有版本提示**。保存 `go.mod`，在第一行通过[快速修复](#常用快捷键)手动检查。确认 Go 能访问目标模块、校验和齐全，系统临时目录可写且不在模块内。检查使用临时副本，保留相对 `replace`，不应用 `go.work`。成功结果缓存 30 分钟，手动检查也有频率和失败退避限制。
+- **没有版本提示**。保存 `go.mod`，在第一行通过[快速修复](#常用快捷键)手动检查。确认 Go 能访问目标模块、校验和齐全，系统临时目录可写且不在模块内。检查使用临时副本，保留相对 `replace`，不应用 `go.work`。成功结果默认保留 30 分钟。新版服务器在自动检查开启时到期刷新。刷新中或刷新失败时，同一份输入的上次候选只供查看。手动检查仍受频率和失败退避限制。
 - **找不到 Go（GO_NOT_FOUND）**。0.1.1 服务器会在检查依赖时给 `module` 标上警告。预编译服务器仍需要 Go 才能检查更新。确认 `go version` 可用，并把 Go 程序所在目录加入 Winc 能看到的 PATH，完全退出后重开 Winc。
 - **已改设置但行为未变**。检查 Go Module 下面是否写着「来自 Go Module Assistant」，然后按[配置优先级](#迁移旧命令和环境变量)排查。
 
@@ -205,6 +207,8 @@ macOS 或 Linux 示例使用 Apple 芯片。其他平台请替换文件名。
 | 环境变量 | 默认值 | 可选值 |
 | --- | --- | --- |
 | `GOMOD_LSP_DISPLAY_MODE` | `wave` | `inline` 或 `both` |
+| `GOMOD_LSP_PRERELEASE` | `auto` | `stable` 仅提示正式版，`all` 也为正式版依赖检查预发布版。未设置或无效时跟随声明版本。已发布的 0.1.1 服务器不支持此项 |
 | `GOMOD_LSP_CHECK_INDIRECT` | `false` | `true` 检查间接依赖。命令行 `--check-indirect` 优先 |
 | `GOMOD_LSP_CHANGELOG` | `true` | `false` 关闭悬停下载 |
-| `GOMOD_LSP_AUTO_CHECK` | `true` | `false` 仅手动检查 |
+| `GOMOD_LSP_AUTO_CHECK` | `true` | `false` 仅手动检查，到期标记过期，不自动请求 |
+| `GOMOD_LSP_CHECK_INTERVAL` | `30m` | Go 时长，范围 `1m` 至 `24h`，如 `45m`、`1h30m`。无效或超出范围时使用默认值。已发布的 0.1.1 不支持 |

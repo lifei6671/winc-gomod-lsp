@@ -67,12 +67,27 @@ type server struct {
 	indirect, changelog bool
 }
 
+func configuredInterval() time.Duration {
+	interval, err := time.ParseDuration(os.Getenv("GOMOD_LSP_CHECK_INTERVAL"))
+	if err != nil || interval < time.Minute || interval > 24*time.Hour {
+		return update.DefaultInterval
+	}
+	return interval
+}
+
 func Serve(in io.ReadCloser, out io.Writer, indirect bool) int {
+	return serve(in, out, indirect, configuredInterval())
+}
+
+func serve(in io.ReadCloser, out io.Writer, indirect bool, interval time.Duration) int {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s := &server{
 		docs: make(map[string]*openDocument), trace: os.Getenv("GOMOD_LSP_TRACE") == "1",
-		dir: os.Getenv("GOMOD_LSP_P0_DIR"), checker: update.New(indirect),
+		dir: os.Getenv("GOMOD_LSP_P0_DIR"),
+		checker: update.New(update.Policy{
+			Interval: interval, Indirect: indirect, Prerelease: os.Getenv("GOMOD_LSP_PRERELEASE"),
+		}),
 		mode: configuredMode(), indirect: indirect, changelog: os.Getenv("GOMOD_LSP_CHANGELOG") != "false",
 		auto: os.Getenv("GOMOD_LSP_AUTO_CHECK") != "false",
 	}

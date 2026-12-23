@@ -22,7 +22,7 @@ func setup(t *testing.T) (*Checker, document.Snapshot, *modfile.File) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	c := New(false)
+	c := New(Policy{})
 	t.Cleanup(c.Wait)
 	return c, s, f
 }

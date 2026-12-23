@@ -116,13 +116,18 @@ func startConfigured(t *testing.T, refresh bool, init object) *peer {
 
 func startClient(t *testing.T, refresh bool, init, window object) *peer {
 	t.Helper()
+	return startClientInterval(t, refresh, init, window, configuredInterval())
+}
+
+func startClientInterval(t *testing.T, refresh bool, init, window object, interval time.Duration) *peer {
+	t.Helper()
 	a, b := net.Pipe()
 	t.Cleanup(func() { a.Close(); b.Close() })
 	if err := a.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	p := &peer{t, a, bufio.NewReader(a), make(chan int, 1)}
-	go func() { p.exit <- Serve(b, b, os.Getenv("GOMOD_LSP_CHECK_INDIRECT") == "true") }()
+	go func() { p.exit <- serve(b, b, os.Getenv("GOMOD_LSP_CHECK_INDIRECT") == "true", interval) }()
 	caps := object{"workspace": object{"applyEdit": true, "workspaceEdit": object{"documentChanges": true}, "inlayHint": object{"refreshSupport": refresh}}}
 	if text, ok := init["textDocument"]; ok {
 		caps["textDocument"] = text

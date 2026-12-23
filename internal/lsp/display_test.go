@@ -251,8 +251,11 @@ func TestDisplayRefreshFailure(t *testing.T) {
 	action := p.actions(uri, 4)[0]
 	testproxy.Write(t, s.ModuleRoot, "go.mod", s.Text()+"// external\n")
 	p.request("workspace/executeCommand", action.Command)
-	p.diagnostics(uri, 0)
+	if msg := p.diagnostics(uri, 1).Params.Diagnostics[0].Message; !strings.Contains(msg, "刷新中") {
+		t.Fatal(msg)
+	}
 	p.response(0)
+	p.diagnostics(uri, 0)
 	p.expectStatus(uri, "请保存")
 	p.checkHint(uri, nil)
 	p.stop()
